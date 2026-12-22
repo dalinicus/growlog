@@ -15,7 +15,6 @@ public sealed class FileSystemPhotoStore : IPhotoStore
     public FileSystemPhotoStore(IOptions<PhotoStorageOptions> options, IWebHostEnvironment env)
     {
         _root = System.IO.Path.GetFullPath(options.Value.Path, env.ContentRootPath);
-        Directory.CreateDirectory(_root);
     }
 
     public async Task<string> SaveAsync(int growId, Stream content, string extension, CancellationToken ct = default)
