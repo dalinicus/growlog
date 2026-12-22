@@ -1,0 +1,39 @@
+<div class="mt-2" style="width: 38rem; max-width: 100%">
+    <textarea class="form-control" rows="3" aria-label="Note" @bind="text" @bind:event="oninput"></textarea>
+</div>
+
+@code {
+    // Edited in place on Save; the parent persists it.
+    [Parameter, EditorRequired]
+    public required NoteEntry Entry { get; set; }
+
+    [Parameter]
+    public EventCallback<LogEntry> OnSave { get; set; }
+
+    // Registers this editor's save with the header Save button.
+    [Parameter]
+    public EditorHandle? Handle { get; set; }
+
+    private string text = "";
+
+    protected override void OnInitialized()
+    {
+        text = Entry.Notes ?? "";
+
+        if (Handle is not null)
+        {
+            Handle.Save = SaveAsync;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        Entry.Notes = text.Trim();
+        await OnSave.InvokeAsync(Entry);
+    }
+}

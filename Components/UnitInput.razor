@@ -1,0 +1,58 @@
+@using System.Globalization
+@inject UnitsService Units
+
+@if (Live)
+{
+    <input type="text" inputmode="decimal" autocomplete="off" class="form-control" value="@text" @oninput="OnChange" @attributes="Attributes" />
+}
+else
+{
+    <input type="text" inputmode="decimal" autocomplete="off" class="form-control" value="@text" @onchange="OnChange" @attributes="Attributes" />
+}
+
+@code {
+    // Value is in canonical units (liters, ml/L, degrees C, mS/cm); the input shows and edits the preferred units.
+    [Parameter]
+    public decimal? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public UnitKind Kind { get; set; }
+
+    // Report the value on every keystroke instead of when the field loses focus.
+    [Parameter]
+    public bool Live { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public Dictionary<string, object>? Attributes { get; set; }
+
+    // The text is kept separately so typing "6." isn't rewritten as "6" mid-edit.
+    private string text = "";
+    private decimal? textValue;
+    private bool initialized;
+
+    protected override void OnParametersSet()
+    {
+        if (!initialized || Value != textValue)
+        {
+            text = Value is { } v
+                ? Math.Round(Units.ToDisplay(Kind, v), Units.DisplayDecimals(Kind)).ToString(CultureInfo.InvariantCulture)
+                : "";
+            textValue = Value;
+            initialized = true;
+        }
+    }
+
+    private Task OnChange(ChangeEventArgs e)
+    {
+        text = e.Value?.ToString() ?? "";
+        decimal? canonical = decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+            ? Units.FromDisplay(Kind, parsed)
+            : null;
+
+        textValue = canonical;
+        return ValueChanged.InvokeAsync(canonical);
+    }
+}

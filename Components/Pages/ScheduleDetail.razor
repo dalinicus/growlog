@@ -1,0 +1,210 @@
+@page "/schedules/{Id:int}"
+@rendermode InteractiveServer
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+@inject NavigationManager Navigation
+
+<PageTitle>@(schedule?.Name ?? "Schedule")</PageTitle>
+
+<p class="small mb-1"><a class="link-secondary text-decoration-none" href="schedules">&larr; Schedules</a></p>
+
+@if (!loaded)
+{
+    <p><em>Loading...</em></p>
+}
+else if (schedule is null)
+{
+    <p>Schedule not found.</p>
+}
+else
+{
+    <PageHeader Title="@schedule.Name" Subtitle="@(schedule.Weeks.Count + (schedule.Weeks.Count == 1 ? " week" : " weeks"))">
+        <TitleContent>
+            @if (schedule.IsBuiltIn)
+            {
+                <span class="badge rounded-pill text-bg-secondary fs-6">Built-in</span>
+            }
+        </TitleContent>
+    </PageHeader>
+
+    @if (schedule.IsBuiltIn)
+    {
+        <p class="text-muted">@schedule.Description</p>
+        <p>
+            Built-in schedules can't be edited.
+            <button class="btn btn-sm btn-outline-primary" @onclick="DuplicateAsync">Duplicate as custom</button>
+        </p>
+    }
+    else
+    {
+        <div class="row g-2 mb-4">
+            <div class="col-md-4">
+                <label class="form-label" for="name">Name</label>
+                <input id="name" class="form-control" @bind="name" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="description">Description</label>
+                <input id="description" class="form-control" @bind="description" />
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(name)" @onclick="SaveDetailsAsync">Save</button>
+            </div>
+        </div>
+    }
+
+    <h4>Weeks</h4>
+
+    @foreach (var w in schedule.Weeks)
+    {
+        <WeekCard Week="w" Doses="w.Nutrients">
+            <Actions>
+                @if (!schedule.IsBuiltIn)
+                {
+                    <a class="btn btn-sm btn-outline-primary" href="schedules/@Id/weeks/@w.Id">Edit</a>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteWeekAsync(w.Id)">Delete</button>
+                }
+            </Actions>
+        </WeekCard>
+    }
+
+    @if (!schedule.IsBuiltIn)
+    {
+        <button class="btn btn-secondary" @onclick="AddWeekAsync">Add week</button>
+    }
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private bool loaded;
+    private Schedule? schedule;
+    private string name = "";
+    private string? description;
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        schedule = await db.Schedules
+            .AsNoTracking()
+            .Include(s => s.Weeks.OrderBy(w => w.WeekNumber))
+                .ThenInclude(w => w.Nutrients)
+                    .ThenInclude(n => n.Nutrient)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == Id);
+
+        name = schedule?.Name ?? "";
+        description = schedule?.Description;
+        loaded = true;
+    }
+
+    private async Task SaveDetailsAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.Schedules.Where(s => s.Id == Id && s.BuiltInKey == null).ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.Name, name.Trim())
+            .SetProperty(x => x.Description, string.IsNullOrWhiteSpace(description) ? null : description.Trim()));
+        await LoadAsync();
+    }
+
+    private async Task DuplicateAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var source = await db.Schedules
+            .AsNoTracking()
+            .Include(s => s.Weeks)
+                .ThenInclude(w => w.Nutrients)
+            .AsSplitQuery()
+            .FirstAsync(s => s.Id == Id);
+
+        var copy = new Schedule
+        {
+            Name = source.Name + " (copy)",
+            Description = source.Description,
+            Weeks = source.Weeks.OrderBy(w => w.WeekNumber).Select(w => new ScheduleWeek
+            {
+                WeekNumber = w.WeekNumber,
+                Stage = w.Stage,
+                LightHoursOn = w.LightHoursOn,
+                LightIntensityPercent = w.LightIntensityPercent,
+                HumidityTargetPercent = w.HumidityTargetPercent,
+                TempTargetC = w.TempTargetC,
+                PhTarget = w.PhTarget,
+                EcTarget = w.EcTarget,
+                Notes = w.Notes,
+                Nutrients = w.Nutrients
+                    .Select(n => new ScheduleWeekNutrient { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                    .ToList(),
+            }).ToList(),
+        };
+
+        db.Schedules.Add(copy);
+        await db.SaveChangesAsync();
+        Navigation.NavigateTo($"schedules/{copy.Id}");
+    }
+
+    private async Task AddWeekAsync()
+    {
+        if (schedule is null || schedule.IsBuiltIn)
+        {
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var last = await db.ScheduleWeeks
+            .Include(w => w.Nutrients)
+            .Where(w => w.ScheduleId == Id)
+            .OrderByDescending(w => w.WeekNumber)
+            .FirstOrDefaultAsync();
+
+        // New weeks start as a copy of the previous one.
+        db.ScheduleWeeks.Add(new ScheduleWeek
+        {
+            ScheduleId = Id,
+            WeekNumber = (last?.WeekNumber ?? 0) + 1,
+            Stage = last?.Stage ?? GrowStage.Seedling,
+            LightHoursOn = last?.LightHoursOn ?? 18,
+            LightIntensityPercent = last?.LightIntensityPercent,
+            HumidityTargetPercent = last?.HumidityTargetPercent,
+            TempTargetC = last?.TempTargetC,
+            PhTarget = last?.PhTarget,
+            EcTarget = last?.EcTarget,
+            Nutrients = last?.Nutrients
+                .Select(n => new ScheduleWeekNutrient { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .ToList() ?? [],
+        });
+        await db.SaveChangesAsync();
+        await LoadAsync();
+    }
+
+    private async Task DeleteWeekAsync(int weekId)
+    {
+        if (schedule is null || schedule.IsBuiltIn)
+        {
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var weeks = await db.ScheduleWeeks
+            .Where(w => w.ScheduleId == Id)
+            .OrderBy(w => w.WeekNumber)
+            .ToListAsync();
+
+        var target = weeks.FirstOrDefault(w => w.Id == weekId);
+        if (target is null)
+        {
+            return;
+        }
+
+        db.ScheduleWeeks.Remove(target);
+        weeks.Remove(target);
+        for (var i = 0; i < weeks.Count; i++)
+        {
+            weeks[i].WeekNumber = i + 1;
+        }
+
+        await db.SaveChangesAsync();
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,75 @@
+@page "/preferences"
+@rendermode InteractiveServer
+@inject UnitsService Units
+@inject IJSRuntime JS
+
+<PageTitle>Preferences</PageTitle>
+
+<PageHeader Title="Preferences" Subtitle="How grow-log looks and how it shows your numbers.">
+    @if (saved)
+    {
+        <span class="saved"><Icon Name="IconName.Check" Size="16" /> Saved</span>
+    }
+</PageHeader>
+
+<div class="prefs">
+    <section class="surface pref">
+        <h2>Appearance</h2>
+        <label class="form-label" for="theme">Theme</label>
+        <select id="theme" class="form-select" value="@Units.Theme" @onchange="OnThemeChanged">
+            <option value="@ThemePreference.System">Match system</option>
+            <option value="@ThemePreference.Light">Light</option>
+            <option value="@ThemePreference.Dark">Dark</option>
+        </select>
+    </section>
+
+    <section class="surface pref">
+        <h2>Units</h2>
+        <label class="form-label" for="units">Measurements</label>
+        <select id="units" class="form-select" value="@Units.Current" @onchange="OnUnitsChanged">
+            <option value="@UnitSystem.Us">US (gal, ml/gal, &deg;F)</option>
+            <option value="@UnitSystem.Metric">Metric (L, ml/L, &deg;C)</option>
+        </select>
+        <div class="form-text">Data is stored in liters, ml/L and &deg;C; this only changes how it is shown and entered.</div>
+
+        <label class="form-label mt-3" for="conductivity">Nutrient strength</label>
+        <select id="conductivity" class="form-select" value="@Units.Conductivity" @onchange="OnConductivityChanged">
+            <option value="@ConductivityUnit.Ec">EC (mS/cm)</option>
+            <option value="@ConductivityUnit.Ppm500">PPM, 500 scale</option>
+            <option value="@ConductivityUnit.Ppm700">PPM, 700 scale</option>
+        </select>
+        <div class="form-text">Stored as EC; PPM is EC &times; 500 or &times; 700, depending on your meter.</div>
+    </section>
+</div>
+
+@code {
+    private bool saved;
+
+    private async Task OnThemeChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<ThemePreference>(e.Value?.ToString(), out var theme))
+        {
+            await Units.SetThemeAsync(theme);
+            await JS.InvokeVoidAsync("applyTheme", theme.ToString().ToLowerInvariant());
+            saved = true;
+        }
+    }
+
+    private async Task OnUnitsChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<UnitSystem>(e.Value?.ToString(), out var system))
+        {
+            await Units.SetAsync(system, Units.Conductivity);
+            saved = true;
+        }
+    }
+
+    private async Task OnConductivityChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<ConductivityUnit>(e.Value?.ToString(), out var conductivity))
+        {
+            await Units.SetAsync(Units.Current, conductivity);
+            saved = true;
+        }
+    }
+}

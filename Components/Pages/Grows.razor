@@ -1,0 +1,58 @@
+@page "/grows"
+@rendermode InteractiveServer
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+
+<PageTitle>Grows</PageTitle>
+
+<PageHeader Title="Grows" Subtitle="@(grows is null ? null : grows.Count + (grows.Count == 1 ? " grow" : " grows"))">
+    <a class="btn btn-primary" href="grows/new">New grow</a>
+</PageHeader>
+
+@if (grows is null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (grows.Count == 0)
+{
+    <div class="surface empty-state">
+        <Icon Name="IconName.Leaf" Size="32" />
+        <h3>No grows yet</h3>
+        <p>Pick a schedule and start your first grow.</p>
+        <a class="btn btn-primary" href="grows/new">Start a grow</a>
+    </div>
+}
+else
+{
+    @foreach (var group in Groups())
+    {
+        <div class="section-title">@group.Title</div>
+        <div class="card-grid">
+            @foreach (var g in group.Items)
+            {
+                <GrowCard Grow="g" />
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<GrowSummary>? grows;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        grows = await GrowSummaries.LoadAsync(db);
+    }
+
+    private IEnumerable<(string Title, List<GrowSummary> Items)> Groups()
+    {
+        foreach (var status in new[] { GrowStatus.Active, GrowStatus.Planned, GrowStatus.Harvested, GrowStatus.Aborted })
+        {
+            var items = grows!.Where(g => g.Status == status).ToList();
+            if (items.Count > 0)
+            {
+                yield return (status.ToString(), items);
+            }
+        }
+    }
+}

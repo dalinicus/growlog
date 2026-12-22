@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>grow_log</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyName>$(AssemblyName.Replace(' ', '_'))</AssemblyName>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <TypeScriptSourceMap>false</TypeScriptSourceMap>
+    <!-- Uploaded photos land here at runtime; keep them out of dotnet watch. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);data/photos/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.TypeScript.MSBuild" Version="7.0.1">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+  </ItemGroup>
+
+  <!-- Static web asset discovery runs before CoreCompile, so compile the .ts modules first and add the generated .js. -->
+  <Target Name="CompileTypeScriptModules" BeforeTargets="ResolveJSModuleStaticWebAssets" DependsOnTargets="SetTscExecutable;RunTscCompile">
+    <ItemGroup>
+      <None Include="Components/**/*.razor.js" Exclude="@(None);@(Content)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

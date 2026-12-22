@@ -1,0 +1,44 @@
+<a class="surface surface-link grow-card" href="grows/@Grow.Id">
+    <div class="gc-top">
+        <h3 class="gc-name">@Grow.Name</h3>
+        <span class="badge rounded-pill @StatusClass">@Grow.Status</span>
+    </div>
+
+    <div class="gc-meta">
+        @(Grow.ScheduleName ?? "No schedule") &middot; started @Grow.StartDate.ToString("MMM d")
+    </div>
+
+    <div class="gc-strip">
+        <StageStrip Stages="Grow.Stages" Current="CurrentIndex" />
+    </div>
+
+    <div class="gc-foot">
+        @if (CurrentIndex is { } i && i >= 0)
+        {
+            <span class="gc-week">Week @(i + 1) <span>of @Grow.WeekCount</span> &middot; @Grow.Stages[i]</span>
+        }
+        else
+        {
+            <span class="gc-week">No weeks yet</span>
+        }
+        <span class="gc-last">
+            @(Grow.LastActivity is { } last ? "Last entry " + TimeText.Ago(last) : "No entries yet")
+        </span>
+    </div>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public required GrowSummary Grow { get; set; }
+
+    private int? CurrentIndex =>
+        Grow.CurrentWeekIndex(DateOnly.FromDateTime(DateTime.Today)) is var index && index >= 0 ? index : null;
+
+    private string StatusClass => Grow.Status switch
+    {
+        GrowStatus.Active => "text-bg-success",
+        GrowStatus.Planned => "text-bg-secondary",
+        GrowStatus.Harvested => "text-bg-primary",
+        _ => "text-bg-danger",
+    };
+}

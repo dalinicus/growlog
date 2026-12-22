@@ -1,0 +1,294 @@
+@page "/grows/{Id:int}"
+@rendermode InteractiveServer
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+@inject UnitsService Units
+@inject IPhotoStore Store
+
+<PageTitle>@(grow?.Name ?? "Grow")</PageTitle>
+
+<p class="back"><a href="grows">&larr; Grows</a></p>
+
+@if (!loaded)
+{
+    <p><em>Loading...</em></p>
+}
+else if (grow is null)
+{
+    <p>Grow not found.</p>
+}
+else
+{
+    <PageHeader Title="@grow.Name" Subtitle="@Subtitle()">
+        <TitleContent>
+            <span class="badge rounded-pill @StatusClass">@grow.Status</span>
+        </TitleContent>
+    </PageHeader>
+
+    <section class="surface meta">
+        <div class="meta-item">
+            <span class="meta-label">Schedule</span>
+            @if (grow.Schedule is { } schedule)
+            {
+                <a href="schedules/@schedule.Id">@schedule.Name</a>
+            }
+            else
+            {
+                <span>None</span>
+            }
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-label">Started</span>
+            <span>@grow.StartDate.ToString("ddd, MMM d, yyyy")</span>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-label">Weeks</span>
+            <span>@grow.Weeks.Count</span>
+        </div>
+
+        <div class="meta-item">
+            <span class="meta-label">Reservoir</span>
+            @if (grow.Status != GrowStatus.Planned)
+            {
+                <span>@(grow.ReservoirLiters is { } liters ? Units.Format(UnitKind.Volume, liters) : "Not set")</span>
+            }
+            else
+            {
+                <div class="input-group input-group-sm">
+                    <UnitInput Kind="UnitKind.Volume" aria-label="Reservoir size" @bind-Value="reservoirInput" />
+                    <span class="input-group-text">@Units.VolumeUnit</span>
+                    <button class="btn btn-outline-primary" @onclick="SaveReservoirAsync">Save</button>
+                </div>
+                @if (grow.ReservoirLiters is null)
+                {
+                    <small class="text-muted">Set a size to see total amounts.</small>
+                }
+            }
+        </div>
+    </section>
+
+    <section class="mt-4">
+        <h4>Log</h4>
+
+        <LogTimeline Entries="Timeline" Weeks="grow.Weeks" GrowStart="grow.StartDate" OnDelete="DeleteEntryAsync" OnToggleDose="ToggleDoseAsync"
+                     OnSave="SaveEntryAsync" NewEntryId="draft?.Id" CanRefresh="@(grow.Weeks.Count > 0)"
+                     OnAddRefresh="StartRefresh"
+                     OnAddMeasurement="() => draft = new MeasurementEntry { GrowId = grow.Id }"
+                     OnAddNote="() => draft = new NoteEntry { GrowId = grow.Id }"
+                     OnAddPhoto="() => draft = new PhotoEntry { GrowId = grow.Id }" />
+    </section>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private bool loaded;
+    private Grow? grow;
+    private decimal? reservoirInput;
+
+    // The entry being added; it isn't saved until the user saves it.
+    private LogEntry? draft;
+
+    private List<LogEntry> log = [];
+
+    private IReadOnlyList<LogEntry> Timeline => draft is null ? log : [draft, .. log];
+
+    private string StatusClass => grow?.Status switch
+    {
+        GrowStatus.Active => "text-bg-success",
+        GrowStatus.Planned => "text-bg-secondary",
+        GrowStatus.Harvested => "text-bg-primary",
+        _ => "text-bg-danger",
+    };
+
+    private string Subtitle()
+    {
+        var week = CurrentWeekByDate();
+        var text = "Started " + grow!.StartDate.ToString("MMM d");
+        return week is null ? text : text + $" \u00b7 Week {week.WeekNumber} of {grow.Weeks.Count} \u00b7 {week.Stage}";
+    }
+
+    // The week whose dates cover today, clamped to the first/last week.
+    private GrowWeek? CurrentWeekByDate()
+    {
+        if (grow is not { Weeks.Count: > 0 })
+        {
+            return null;
+        }
+
+        var elapsedWeeks = (DateOnly.FromDateTime(DateTime.Today).DayNumber - grow.StartDate.DayNumber) / 7;
+        return grow.Weeks[Math.Clamp(elapsedWeeks, 0, grow.Weeks.Count - 1)];
+    }
+
+    // Copies the current week's nutrient schedule into a new refresh draft.
+    private void StartRefresh()
+    {
+        if (grow is null || CurrentWeekByDate() is not { } week)
+        {
+            return;
+        }
+
+        draft = new WaterRefreshEntry
+        {
+            GrowId = grow.Id,
+            GrowWeekId = week.Id,
+            ReservoirLiters = grow.ReservoirLiters,
+            Doses = week.Nutrients
+                .OrderBy(n => n.MixOrder)
+                .Select(n => new RefreshDose { NutrientId = n.NutrientId, Nutrient = n.Nutrient, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .ToList(),
+        };
+    }
+
+    private async Task DeleteEntryAsync(LogEntry entry)
+    {
+        if (ReferenceEquals(entry, draft))
+        {
+            draft = null;
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var tracked = await db.LogEntries.FindAsync(entry.Id);
+        if (tracked is not null)
+        {
+            var keys = await db.Set<EntryPhoto>().Where(p => p.PhotoEntryId == entry.Id).Select(p => p.Key).ToListAsync();
+
+            db.LogEntries.Remove(tracked);
+            await db.SaveChangesAsync();
+
+            foreach (var key in keys)
+            {
+                await Store.DeleteAsync(key);
+            }
+        }
+
+        await LoadAsync();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        grow = await db.Grows
+            .AsNoTracking()
+            .Include(g => g.Schedule)
+            .Include(g => g.Weeks.OrderBy(w => w.WeekNumber))
+                .ThenInclude(w => w.Nutrients)
+                    .ThenInclude(n => n.Nutrient)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(g => g.Id == Id);
+
+        log = await db.LogEntries
+            .AsNoTracking()
+            .Where(e => e.GrowId == Id)
+            .Include(e => ((WaterRefreshEntry)e).Doses)
+                .ThenInclude(d => d.Nutrient)
+            .Include(e => ((PhotoEntry)e).Photos)
+            .OrderByDescending(e => e.OccurredAt)
+            .ToListAsync();
+
+        reservoirInput = grow?.ReservoirLiters;
+        loaded = true;
+    }
+
+    private async Task ToggleDoseAsync(RefreshDose dose)
+    {
+        DateTimeOffset? addedAt = dose.AddedAt is null ? DateTimeOffset.UtcNow : null;
+
+        // A draft's doses aren't saved yet.
+        if (dose.Id != 0)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            await db.Set<RefreshDose>().Where(d => d.Id == dose.Id)
+                .ExecuteUpdateAsync(d => d.SetProperty(x => x.AddedAt, addedAt));
+        }
+
+        dose.AddedAt = addedAt;
+    }
+
+    private async Task SaveEntryAsync(LogEntry entry)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        if (ReferenceEquals(entry, draft))
+        {
+            // Nutrients are existing rows; save only the foreign keys.
+            if (entry is WaterRefreshEntry refresh)
+            {
+                refresh.Doses.ForEach(d => d.Nutrient = null);
+            }
+
+            db.LogEntries.Add(entry);
+            await db.SaveChangesAsync();
+
+            draft = null;
+            await LoadAsync();
+            return;
+        }
+
+        var tracked = await db.LogEntries.FindAsync(entry.Id);
+        List<string> removedKeys = [];
+
+        if (tracked is not null)
+        {
+            tracked.OccurredAt = entry.OccurredAt;
+        }
+
+        switch (tracked)
+        {
+            case WaterRefreshEntry t when entry is WaterRefreshEntry r:
+                t.PreviousPh = r.PreviousPh;
+                t.PreviousEc = r.PreviousEc;
+                t.FinalPh = r.FinalPh;
+                t.FinalEc = r.FinalEc;
+                t.CompletedAt = r.CompletedAt;
+                break;
+            case MeasurementEntry t when entry is MeasurementEntry m:
+                t.Ph = m.Ph;
+                t.Ec = m.Ec;
+                t.PhAfter = m.PhAfter;
+                t.EcAfter = m.EcAfter;
+                t.Notes = m.Notes;
+                break;
+            case PhotoEntry t when entry is PhotoEntry p:
+            {
+                t.Notes = p.Notes;
+
+                var existing = await db.Set<EntryPhoto>().Where(x => x.PhotoEntryId == t.Id).ToListAsync();
+                var kept = p.Photos.Select(x => x.Key).ToHashSet();
+                var gone = existing.Where(x => !kept.Contains(x.Key)).ToList();
+                var stored = existing.Select(x => x.Key).ToHashSet();
+
+                db.RemoveRange(gone);
+                db.AddRange(p.Photos.Where(x => !stored.Contains(x.Key)).Select(x => new EntryPhoto { PhotoEntryId = t.Id, Key = x.Key }));
+                removedKeys.AddRange(gone.Select(x => x.Key));
+                break;
+            }
+            case NoteEntry t:
+                t.Notes = entry.Notes;
+                break;
+        }
+
+        await db.SaveChangesAsync();
+
+        foreach (var key in removedKeys)
+        {
+            await Store.DeleteAsync(key);
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task SaveReservoirAsync()
+    {
+        decimal? liters = reservoirInput is > 0 ? reservoirInput : null;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.Grows.Where(g => g.Id == Id).ExecuteUpdateAsync(g => g.SetProperty(x => x.ReservoirLiters, liters));
+        await LoadAsync();
+    }
+}

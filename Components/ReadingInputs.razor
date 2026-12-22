@@ -1,0 +1,120 @@
+@using System.Globalization
+@inject UnitsService Units
+
+<div class="readings">
+    <label class="reading reading-ph">
+        <span class="reading-label">pH</span>
+        <span class="reading-row">
+            <input type="text" inputmode="decimal" autocomplete="off" class="reading-input" placeholder="0.0" aria-label="pH"
+                   value="@phText" @oninput="OnPhInput" />
+        </span>
+        <span class="ph-scale" style="--pos: @PhPercent%">
+            <span class="ph-track"></span>
+            @if (ShowTarget && PhTarget is { } phTarget)
+            {
+                <span class="target-tick" style="--at: @PhPos(phTarget)%"></span>
+            }
+            @if (Ph is not null)
+            {
+                <span class="ph-marker"></span>
+            }
+        </span>
+        @if (ShowTarget)
+        {
+            <span class="reading-hint">
+                Target 5.5 – 6.5
+                @if (PhTarget is { } weekTarget)
+                {
+                    <span>&middot; Week target @weekTarget.ToString("0.0#", CultureInfo.InvariantCulture)</span>
+                }
+            </span>
+        }
+    </label>
+
+    <label class="reading reading-ec">
+        <span class="reading-label">@Units.ConductivityName</span>
+        <span class="reading-row">
+            <UnitInput Kind="UnitKind.Conductivity" Live="true" Value="Ec" ValueChanged="EcChanged" class="reading-input" placeholder="0" aria-label="@Units.ConductivityName" />
+            <span class="reading-unit">@Units.ConductivityLabel</span>
+        </span>
+        <span class="ec-bar" style="--pos: @EcPercent%">
+            <span class="ec-fill"></span>
+            @if (ShowTarget && EcTarget is { } ecTarget)
+            {
+                <span class="target-tick" style="--at: @Percent(ecTarget, EcBarMax)%"></span>
+            }
+        </span>
+        @if (ShowTarget)
+        {
+            <span class="reading-hint">
+                @(EcTarget is { } target2 ? "Target " + Units.Format(UnitKind.Conductivity, target2) : "No target")
+            </span>
+        }
+    </label>
+</div>
+
+@code {
+    // The EC bar tops out at 3 mS/cm.
+    private const decimal EcBarMax = 3m;
+
+    // The pH strip shows 4.5 to 8; its zone colors are in the stylesheet.
+    private const decimal PhMin = 4.5m;
+    private const decimal PhMax = 8m;
+
+    [Parameter]
+    public decimal? Ph { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> PhChanged { get; set; }
+
+    // Canonical mS/cm; the input shows the preferred unit.
+    [Parameter]
+    public decimal? Ec { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> EcChanged { get; set; }
+
+    // The week's targets, marked on the strip and bar. Canonical mS/cm for EC.
+    [Parameter]
+    public decimal? PhTarget { get; set; }
+
+    [Parameter]
+    public decimal? EcTarget { get; set; }
+
+    // Off for readings that aren't judged against the week's targets, like the water being replaced.
+    [Parameter]
+    public bool ShowTarget { get; set; } = true;
+
+    private string PhPercent => PhPos(Ph ?? PhMin);
+
+    private static string PhPos(decimal ph) => Percent(ph - PhMin, PhMax - PhMin);
+
+    private string EcPercent => Percent(Ec ?? 0, EcBarMax);
+
+    private static string Percent(decimal value, decimal max) =>
+        (Math.Clamp(value / max, 0, 1) * 100).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private Task OnPhInput(ChangeEventArgs e)
+    {
+        phText = e.Value?.ToString() ?? "";
+        decimal? ph = decimal.TryParse(phText, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+
+        phTextValue = ph;
+        return PhChanged.InvokeAsync(ph);
+    }
+
+    // The text is kept separately so typing "6." isn't rewritten as "6" mid-edit.
+    private string phText = "";
+    private decimal? phTextValue;
+    private bool initialized;
+
+    protected override void OnParametersSet()
+    {
+        if (!initialized || Ph != phTextValue)
+        {
+            phText = Ph?.ToString(CultureInfo.InvariantCulture) ?? "";
+            phTextValue = Ph;
+            initialized = true;
+        }
+    }
+}

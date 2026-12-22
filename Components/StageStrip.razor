@@ -1,0 +1,16 @@
+<div class="strip" role="img" aria-label="Stages by week">
+    @for (var i = 0; i < Stages.Count; i++)
+    {
+        <span class="seg s-@(Stages[i].ToString().ToLowerInvariant()) @(Current is { } c && i > c ? "future" : "") @(i == Current ? "current" : "")"
+              title="Week @(i + 1): @Stages[i]"></span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<GrowStage> Stages { get; set; }
+
+    // Index of the current week; later weeks are dimmed. Leave null to show every week at full strength.
+    [Parameter]
+    public int? Current { get; set; }
+}

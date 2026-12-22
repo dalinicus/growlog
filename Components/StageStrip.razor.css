@@ -1,0 +1,30 @@
+.strip {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 0.9rem;
+}
+
+.seg {
+    flex: 1;
+    height: 0.45rem;
+    border-radius: 3px;
+    background: #6c757d;
+    transition: transform 0.15s ease;
+}
+
+.s-seedling { background: #0aa2c0; }
+.s-veg { background: #198754; }
+.s-flower { background: #d99a00; }
+.s-ripen { background: #dc3545; }
+.s-flush { background: #6c757d; }
+
+.future {
+    opacity: 0.28;
+}
+
+.current {
+    height: 0.85rem;
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px var(--bs-body-bg), 0 0 0 3px var(--bs-emphasis-color);
+}

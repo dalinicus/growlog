@@ -1,0 +1,157 @@
+@implements IAsyncDisposable
+@inject IPhotoStore Store
+
+<div class="photo-editor">
+    <div class="pe-head">
+        <span class="pe-title">@CountText</span>
+        @if (uploading)
+        {
+            <span class="pe-busy"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Uploading</span>
+        }
+    </div>
+
+    <PhotoGallery Keys="keys" OnRemove="Remove">
+        <Extra>
+            <label class="pe-add @(keys.Count == 0 ? "pe-add-empty" : "")">
+                <Icon Name="IconName.Camera" Size="28" />
+                <span>@(keys.Count == 0 ? "Tap to take a photo or choose from your library" : "Add more")</span>
+                <InputFile class="visually-hidden" accept="image/jpeg,image/png,image/webp" multiple OnChange="UploadAsync" />
+            </label>
+        </Extra>
+    </PhotoGallery>
+
+    <label class="pe-field">
+        <span class="pe-label">Caption</span>
+        <input class="pe-input" placeholder="What are we looking at?" @bind="caption" />
+    </label>
+
+    @if (error is not null)
+    {
+        <div class="pe-error" role="alert">@error</div>
+    }
+</div>
+
+@code {
+    private const long MaxBytes = 15 * 1024 * 1024;
+    private const int MaxFilesPerUpload = 20;
+
+    private static readonly Dictionary<string, string> Extensions = new()
+    {
+        ["image/jpeg"] = ".jpg",
+        ["image/png"] = ".png",
+        ["image/webp"] = ".webp",
+    };
+
+    // Edited in place on Save; the parent persists it.
+    [Parameter, EditorRequired]
+    public required PhotoEntry Entry { get; set; }
+
+    [Parameter]
+    public EventCallback<LogEntry> OnSave { get; set; }
+
+    // Registers this editor's save with the header Save button.
+    [Parameter]
+    public EditorHandle? Handle { get; set; }
+
+    private readonly List<string> keys = [];
+
+    // Uploaded this session; deleted again if the edit is abandoned.
+    private readonly HashSet<string> added = [];
+
+    private string caption = "";
+    private string? error;
+    private bool uploading;
+    private bool saved;
+
+    private string CountText => keys.Count switch
+    {
+        0 => "No photos yet",
+        1 => "1 photo",
+        _ => keys.Count + " photos",
+    };
+
+    protected override void OnInitialized()
+    {
+        keys.AddRange(Entry.Photos.Select(p => p.Key));
+        caption = Entry.Notes ?? "";
+
+        if (Handle is not null)
+        {
+            Handle.Save = SaveAsync;
+        }
+    }
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        error = null;
+        uploading = true;
+
+        try
+        {
+            foreach (var file in e.GetMultipleFiles(MaxFilesPerUpload))
+            {
+                if (!Extensions.TryGetValue(file.ContentType, out var extension))
+                {
+                    error = $"{file.Name} isn't a JPEG, PNG or WebP image.";
+                    continue;
+                }
+
+                if (file.Size > MaxBytes)
+                {
+                    error = $"{file.Name} is larger than {MaxBytes / (1024 * 1024)} MB.";
+                    continue;
+                }
+
+                await using var stream = file.OpenReadStream(MaxBytes);
+                var key = await Store.SaveAsync(Entry.GrowId, stream, extension);
+                keys.Add(key);
+                added.Add(key);
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            uploading = false;
+        }
+    }
+
+    private async Task Remove(string key)
+    {
+        keys.Remove(key);
+
+        // Not on the entry yet, so nothing else references the file.
+        if (added.Remove(key))
+        {
+            await Store.DeleteAsync(key);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (keys.Count == 0)
+        {
+            error = "Add at least one photo.";
+            return;
+        }
+
+        var existing = Entry.Photos.ToDictionary(p => p.Key);
+        Entry.Photos = keys.Select(k => existing.TryGetValue(k, out var photo) ? photo : new EntryPhoto { Key = k }).ToList();
+        Entry.Notes = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
+
+        saved = true;
+        await OnSave.InvokeAsync(Entry);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (saved)
+        {
+            return;
+        }
+
+        foreach (var key in added)
+        {
+            await Store.DeleteAsync(key);
+        }
+    }
+}

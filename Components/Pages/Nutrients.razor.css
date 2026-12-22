@@ -1,0 +1,60 @@
+.add-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem;
+}
+
+.add-form .form-control {
+    flex: 1 1 10rem;
+    width: auto;
+}
+
+.add-form .form-control-color {
+    flex: none;
+    width: 3rem;
+}
+
+.nutrient-grid {
+    margin-top: 1.25rem;
+    grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+}
+
+.nutrient-card {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.8rem 1rem;
+}
+
+.nutrient-pill {
+    flex: none;
+    width: 9.5rem;
+    padding: 0.15rem 0.9rem;
+    overflow: hidden;
+    border: 1.5px solid color-mix(in srgb, var(--nc) 60%, #000);
+    border-radius: 999px;
+    background: var(--nc);
+    color: #fff;
+    font-weight: 700;
+    text-align: left;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    white-space: nowrap;
+}
+
+.nutrient-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.nutrient-info small {
+    overflow: hidden;
+    color: var(--bs-secondary-color);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

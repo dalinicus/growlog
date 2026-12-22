@@ -1,0 +1,111 @@
+@page "/grows/new"
+@rendermode InteractiveServer
+@using System.ComponentModel.DataAnnotations
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+@inject UnitsService Units
+@inject NavigationManager Navigation
+
+<PageTitle>New grow</PageTitle>
+
+<p class="small mb-1"><a class="link-secondary text-decoration-none" href="grows">&larr; Grows</a></p>
+
+<PageHeader Title="New grow" Subtitle="Pick a start date and a schedule; its weeks are copied into the grow." />
+
+@if (schedules is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <EditForm Model="form" OnValidSubmit="CreateAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="row g-3 mb-4" style="max-width: 40rem">
+            <div class="col-12">
+                <label class="form-label" for="name">Name</label>
+                <InputText id="name" class="form-control" @bind-Value="form.Name" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="start">Start date</label>
+                <InputDate id="start" class="form-control" @bind-Value="form.StartDate" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="schedule">Schedule</label>
+                <InputSelect id="schedule" class="form-select" @bind-Value="form.ScheduleId">
+                    <option value="">None (blank grow)</option>
+                    @foreach (var s in schedules)
+                    {
+                        <option value="@s.Id">@s.Name (@s.WeekCount weeks)</option>
+                    }
+                </InputSelect>
+                <div class="form-text">The schedule's weeks are copied into the grow, so you can change them without affecting the schedule.</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="reservoir">Reservoir size (@Units.VolumeUnit)</label>
+                <UnitInput id="reservoir" Kind="UnitKind.Volume" @bind-Value="form.ReservoirLiters" />
+                <div class="form-text">Optional. Used to calculate the total amount of each nutrient.</div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create</button>
+        <a class="btn btn-link" href="grows">Cancel</a>
+    </EditForm>
+}
+
+@code {
+    private sealed class GrowForm
+    {
+        [Required]
+        public string Name { get; set; } = "";
+
+        public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public int? ScheduleId { get; set; }
+
+        [Range(0.1, 100000)]
+        public decimal? ReservoirLiters { get; set; }
+    }
+
+    private record ScheduleOption(int Id, string Name, int WeekCount);
+
+    private readonly GrowForm form = new();
+    private List<ScheduleOption>? schedules;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        schedules = await db.Schedules
+            .OrderByDescending(s => s.BuiltInKey != null)
+            .ThenBy(s => s.Name)
+            .Select(s => new ScheduleOption(s.Id, s.Name, s.Weeks.Count))
+            .ToListAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+
+        var grow = new Grow
+        {
+            Name = form.Name.Trim(),
+            StartDate = form.StartDate,
+            ScheduleId = form.ScheduleId,
+            ReservoirLiters = form.ReservoirLiters,
+            Status = form.StartDate > DateOnly.FromDateTime(DateTime.Today) ? GrowStatus.Planned : GrowStatus.Active,
+        };
+
+        if (form.ScheduleId is { } scheduleId)
+        {
+            var weeks = await db.ScheduleWeeks
+                .Include(w => w.Nutrients)
+                .Where(w => w.ScheduleId == scheduleId)
+                .OrderBy(w => w.WeekNumber)
+                .ToListAsync();
+            grow.Weeks = weeks.Select(GrowWeek.FromScheduleWeek).ToList();
+        }
+
+        db.Grows.Add(grow);
+        await db.SaveChangesAsync();
+        Navigation.NavigateTo($"grows/{grow.Id}");
+    }
+}

@@ -1,0 +1,29 @@
+<header class="page-header">
+    <div>
+        <h1 class="page-title">@Title @TitleContent</h1>
+        @if (!string.IsNullOrWhiteSpace(Subtitle))
+        {
+            <p class="page-sub">@Subtitle</p>
+        }
+    </div>
+    @if (ChildContent is not null)
+    {
+        <div class="page-actions">@ChildContent</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter]
+    public string? Subtitle { get; set; }
+
+    // Badges or other markup shown beside the title.
+    [Parameter]
+    public RenderFragment? TitleContent { get; set; }
+
+    // Buttons on the right.
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

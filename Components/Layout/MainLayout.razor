@@ -1,0 +1,31 @@
+﻿@inherits LayoutComponentBase
+
+<div class="shell">
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Open menu" />
+
+    <header class="appbar">
+        <label for="nav-toggle" class="burger" title="Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </label>
+        <a class="brand" href="">
+            <span class="brand-mark"><Icon Name="IconName.Leaf" Size="18" /></span>
+            <span class="brand-name">grow<span>log</span></span>
+        </a>
+    </header>
+
+    <label for="nav-toggle" class="scrim" aria-hidden="true"></label>
+
+    <NavMenu />
+
+    <main class="content">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

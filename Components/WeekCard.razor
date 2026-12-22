@@ -1,0 +1,75 @@
+@inject UnitsService Units
+
+<section class="card mb-3">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <h5 class="mb-0">Week @Week.WeekNumber</h5>
+        <StageBadge Stage="Week.Stage" />
+        @if (Subtitle is not null)
+        {
+            <span class="text-muted small">@Subtitle</span>
+        }
+        @if (Actions is not null)
+        {
+            <span class="ms-auto">@Actions</span>
+        }
+    </div>
+    <div class="card-body">
+        <div class="d-flex flex-wrap column-gap-4 row-gap-1 mb-3 small">
+            @foreach (var (label, value) in Targets())
+            {
+                <span><span class="text-muted">@label</span> <strong>@value</strong></span>
+            }
+        </div>
+
+        @if (Doses.Any())
+        {
+            <p class="small text-muted mb-1">
+                Add in this order@(ReservoirLiters is { } liters ? $", for {Units.Format(UnitKind.Volume, liters)} of water:" : $", per {Units.VolumeName} of water:")
+            </p>
+            var ordered = Doses.OrderBy(d => d.MixOrder).ToList();
+            <ol class="list-unstyled mb-0">
+                @for (var i = 0; i < ordered.Count; i++)
+                {
+                    <DoseCard Dose="ordered[i]" Number="i + 1" ReservoirLiters="ReservoirLiters" />
+                }
+            </ol>
+        }
+        else
+        {
+            <p class="text-muted mb-0">No nutrients.</p>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Week.Notes))
+        {
+            <p class="small text-muted mt-3 mb-0">@Week.Notes</p>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required PlannedWeek Week { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IEnumerable<PlannedDose> Doses { get; set; }
+
+    [Parameter]
+    public string? Subtitle { get; set; }
+
+    // When set, doses show total ml for this much water instead of only ml/L.
+    [Parameter]
+    public decimal? ReservoirLiters { get; set; }
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    private IEnumerable<(string Label, string Value)> Targets()
+    {
+        yield return ("Light", Week.LightIntensityPercent is { } i ? $"{Week.LightHoursOn} h @ {i}%" : $"{Week.LightHoursOn} h");
+
+        if (Week.EcTarget is { } ec) yield return (Units.ConductivityName, Units.Format(UnitKind.Conductivity, ec));
+        if (Week.PhTarget is { } ph) yield return ("pH", ph.ToString());
+        if (Week.TempTargetC is { } temp) yield return ("Temp", Units.Format(UnitKind.Temperature, temp));
+        if (Week.HumidityTargetPercent is { } rh) yield return ("Humidity", $"{rh}%");
+    }
+}

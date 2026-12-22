@@ -1,0 +1,151 @@
+.readings {
+    display: flex;
+    flex-direction: column;
+    max-width: 24rem;
+    gap: 0.75rem;
+}
+
+.reading {
+    --accent: #12b886;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 0.1rem 0.7rem;
+    padding: 0.4rem 0.75rem 0.5rem;
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--bs-body-bg));
+    cursor: text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.reading:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.reading-ph { --accent: #12b886; }
+.reading-ec { --accent: #4c6ef5; }
+
+.reading-label {
+    min-width: 1.6rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--accent) 75%, var(--bs-emphasis-color));
+}
+
+.reading-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-height: 1.75rem;
+}
+
+/* ::deep reaches the EC input, which is rendered by a child component. */
+.reading ::deep input {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    background: transparent;
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--bs-body-color);
+    -moz-appearance: textfield;
+}
+
+.reading ::deep input::placeholder {
+    color: var(--bs-tertiary-color);
+}
+
+.reading ::deep input::-webkit-outer-spin-button,
+.reading ::deep input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.reading-unit {
+    flex: none;
+    font-size: 0.72rem;
+    color: var(--bs-secondary-color);
+    white-space: nowrap;
+}
+
+.reading-hint {
+    grid-column: 1 / -1;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    color: var(--bs-secondary-color);
+}
+
+/* pH strip, 4.5 to 8: red outside, yellow just outside, green typical (5.5-6.5), blue sweet spot (5.8-6.2). */
+.ph-scale {
+    grid-column: 1 / -1;
+    position: relative;
+    display: block;
+    height: 0.55rem;
+    margin: 0.4rem 0 0.15rem;
+}
+
+.ph-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+        #e03131 0%, #e03131 11.4%,
+        #fab005 20%,
+        #51cf66 28.6%, #51cf66 35.7%,
+        #339af0 38.6%, #339af0 47.1%,
+        #51cf66 50%, #51cf66 57.1%,
+        #fab005 65.7%,
+        #e03131 74.3%, #e03131 100%);
+}
+
+.target-tick {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    left: var(--at);
+    width: 3px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: var(--bs-emphasis-color);
+}
+
+.ph-marker {
+    position: absolute;
+    top: 50%;
+    left: var(--pos);
+    width: 0.75rem;
+    height: 0.75rem;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--bs-body-bg);
+    border: 2px solid var(--bs-emphasis-color);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: left 0.25s ease;
+}
+
+.ec-bar {
+    grid-column: 1 / -1;
+    position: relative;
+    display: block;
+    height: 0.3rem;
+    margin-top: 0.25rem;
+    border-radius: 999px;
+    background: var(--bs-secondary-bg);
+}
+
+.ec-fill {
+    display: block;
+    width: var(--pos);
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #74c0fc, #4c6ef5);
+    transition: width 0.25s ease;
+}

@@ -1,0 +1,181 @@
+@page "/schedules/{ScheduleId:int}/weeks/{WeekId:int}"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+@inject UnitsService Units
+@inject NavigationManager Navigation
+
+<PageTitle>Edit week</PageTitle>
+
+<p><a href="schedules/@ScheduleId">&larr; Schedule</a></p>
+
+@if (!loaded)
+{
+    <p><em>Loading...</em></p>
+}
+else if (week is null || week.Schedule!.IsBuiltIn)
+{
+    <p>Week not found or not editable.</p>
+}
+else
+{
+    <h1>Week @week.WeekNumber</h1>
+
+    <EditForm Model="week" OnValidSubmit="SaveAsync">
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <label class="form-label">Stage</label>
+                <InputSelect class="form-select" @bind-Value="week.Stage">
+                    @foreach (var stage in Enum.GetValues<GrowStage>())
+                    {
+                        <option value="@stage">@stage</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">Light hours on</label>
+                <InputNumber class="form-control" step="0.5" @bind-Value="week.LightHoursOn" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">Light intensity (%)</label>
+                <InputNumber class="form-control" @bind-Value="week.LightIntensityPercent" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">Humidity target (%)</label>
+                <InputNumber class="form-control" @bind-Value="week.HumidityTargetPercent" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">Temp target (@Units.TempUnit)</label>
+                <UnitInput Kind="UnitKind.Temperature" @bind-Value="week.TempTargetC" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">pH target</label>
+                <InputNumber class="form-control" step="0.1" @bind-Value="week.PhTarget" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">@Units.ConductivityName target (@Units.ConductivityLabel)</label>
+                <UnitInput Kind="UnitKind.Conductivity" @bind-Value="week.EcTarget" />
+            </div>
+            <div class="col-12">
+                <label class="form-label">Notes</label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="week.Notes" />
+            </div>
+        </div>
+
+        <h4>Nutrients</h4>
+        <p class="small text-muted">Listed in the order they are added to the reservoir.</p>
+
+        <table class="table table-sm w-auto">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Nutrient</th>
+                    <th>@Units.DoseUnit</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var dose in week.Nutrients)
+                {
+                    <tr>
+                        <td class="align-middle">@(week.Nutrients.IndexOf(dose) + 1)</td>
+                        <td>
+                            <InputSelect class="form-select" @bind-Value="dose.NutrientId">
+                                @foreach (var n in nutrients)
+                                {
+                                    <option value="@n.Id">@n.Name</option>
+                                }
+                            </InputSelect>
+                        </td>
+                        <td><UnitInput Kind="UnitKind.Dose" Value="dose.MlPerLiter" ValueChanged="@((decimal? v) => dose.MlPerLiter = v ?? 0)" /></td>
+                        <td class="text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Move up" @onclick="() => Move(dose, -1)">&uarr;</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Move down" @onclick="() => Move(dose, 1)">&darr;</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => RemoveDose(dose)">Remove</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <button type="button" class="btn btn-sm btn-secondary mb-4" @onclick="AddDose">Add nutrient</button>
+
+        <div>
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-link" href="schedules/@ScheduleId">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int ScheduleId { get; set; }
+
+    [Parameter]
+    public int WeekId { get; set; }
+
+    private GrowLogDbContext? db;
+    private ScheduleWeek? week;
+    private List<Nutrient> nutrients = [];
+    private bool loaded;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (db is not null)
+        {
+            await db.DisposeAsync();
+        }
+
+        db = await DbFactory.CreateDbContextAsync();
+        week = await db.ScheduleWeeks
+            .Include(w => w.Schedule)
+            .Include(w => w.Nutrients.OrderBy(n => n.MixOrder))
+            .FirstOrDefaultAsync(w => w.Id == WeekId && w.ScheduleId == ScheduleId);
+        nutrients = await db.Nutrients
+            .AsNoTracking()
+            .OrderByDescending(n => n.BuiltInKey != null)
+            .ThenBy(n => n.Name)
+            .ToListAsync();
+        loaded = true;
+    }
+
+    private void AddDose()
+    {
+        var unused = nutrients.FirstOrDefault(n => week!.Nutrients.All(d => d.NutrientId != n.Id)) ?? nutrients[0];
+        week!.Nutrients.Add(new ScheduleWeekNutrient { NutrientId = unused.Id, MlPerLiter = 1 });
+    }
+
+    private void Move(ScheduleWeekNutrient dose, int delta)
+    {
+        var list = week!.Nutrients;
+        var from = list.IndexOf(dose);
+        var to = from + delta;
+        if (to < 0 || to >= list.Count)
+        {
+            return;
+        }
+
+        (list[from], list[to]) = (list[to], list[from]);
+    }
+
+    private void RemoveDose(ScheduleWeekNutrient dose)
+    {
+        week!.Nutrients.Remove(dose);
+        if (dose.Id != 0)
+        {
+            db!.Remove(dose);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        for (var i = 0; i < week!.Nutrients.Count; i++)
+        {
+            week.Nutrients[i].MixOrder = i + 1;
+        }
+
+        await db!.SaveChangesAsync();
+        Navigation.NavigateTo($"schedules/{ScheduleId}");
+    }
+
+    public ValueTask DisposeAsync() => db?.DisposeAsync() ?? ValueTask.CompletedTask;
+}

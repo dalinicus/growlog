@@ -1,0 +1,31 @@
+.prefs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.pref {
+    padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.pref h2 {
+    margin: 0 0 0.9rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+}
+
+.saved {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, #12b886 18%, transparent);
+    color: #12b886;
+    font-size: 0.85rem;
+    font-weight: 600;
+}

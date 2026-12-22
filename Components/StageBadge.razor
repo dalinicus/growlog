@@ -1,0 +1,16 @@
+<span class="badge @CssClass(Stage)">@Stage</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public GrowStage Stage { get; set; }
+
+    // Bootstrap text-bg-* class, shared with the week banners.
+    public static string CssClass(GrowStage stage) => stage switch
+    {
+        GrowStage.Seedling => "text-bg-info",
+        GrowStage.Veg => "text-bg-success",
+        GrowStage.Flower => "text-bg-warning",
+        GrowStage.Ripen => "text-bg-danger",
+        _ => "text-bg-secondary",
+    };
+}

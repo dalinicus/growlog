@@ -1,0 +1,52 @@
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+}
+
+.tile {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.6rem;
+    background: var(--bs-secondary-bg);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.18);
+    animation: tile-in 0.25s ease;
+}
+
+.tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.25s ease;
+}
+
+.tile:hover img {
+    transform: scale(1.05);
+}
+
+@keyframes tile-in {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.remove {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.3rem;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.6);
+    color: #fff;
+}
+
+.remove:hover {
+    background: #dc3545;
+}

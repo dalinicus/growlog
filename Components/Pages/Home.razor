@@ -1,0 +1,118 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+
+<PageTitle>grow-log</PageTitle>
+
+<PageHeader Title="Your grows" Subtitle="@DateTime.Today.ToString("dddd, MMMM d")">
+    <a class="btn btn-primary" href="grows/new">New grow</a>
+</PageHeader>
+
+@if (active is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="section-title">Active</div>
+    @if (active.Count == 0)
+    {
+        <div class="surface empty-state">
+            <Icon Name="IconName.Leaf" Size="32" />
+            <h3>No active grows</h3>
+            <p>Start a grow from a schedule and log your refreshes, readings and notes here.</p>
+            <a class="btn btn-primary" href="grows/new">Start a grow</a>
+        </div>
+    }
+    else
+    {
+        <div class="card-grid">
+            @foreach (var g in active)
+            {
+                <GrowCard Grow="g" />
+            }
+        </div>
+    }
+
+    @if (planned!.Count > 0)
+    {
+        <div class="section-title">Planned</div>
+        <div class="card-grid">
+            @foreach (var g in planned)
+            {
+                <GrowCard Grow="g" />
+            }
+        </div>
+    }
+
+    <div class="section-title">Recent activity</div>
+    @if (recent!.Count == 0)
+    {
+        <p class="text-muted">Nothing logged yet.</p>
+    }
+    else
+    {
+        <ul class="surface activity">
+            @foreach (var item in recent)
+            {
+                <li>
+                    <a href="grows/@item.GrowId">
+                        <span class="activity-icon @item.Kind"><Icon Name="IconFor(item.Kind)" Size="16" /></span>
+                        <span class="activity-text">
+                            <strong>@Title(item.Kind)</strong>
+                            <span>@item.GrowName</span>
+                        </span>
+                        <span class="activity-time">@TimeText.Ago(item.OccurredAt)</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private record Activity(int GrowId, string GrowName, DateTimeOffset OccurredAt, string Kind);
+
+    private List<GrowSummary>? active;
+    private List<GrowSummary>? planned;
+    private List<Activity>? recent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        active = await GrowSummaries.LoadAsync(db, GrowStatus.Active);
+        planned = await GrowSummaries.LoadAsync(db, GrowStatus.Planned);
+
+        var rows = await db.LogEntries
+            .AsNoTracking()
+            .OrderByDescending(e => e.OccurredAt)
+            .Take(6)
+            .Select(e => new
+            {
+                e.GrowId,
+                GrowName = e.Grow!.Name,
+                e.OccurredAt,
+                IsRefresh = e is WaterRefreshEntry,
+                IsMeasurement = e is MeasurementEntry,
+            })
+            .ToListAsync();
+
+        recent = rows
+            .Select(r => new Activity(r.GrowId, r.GrowName, r.OccurredAt, r.IsRefresh ? "refresh" : r.IsMeasurement ? "measurement" : "note"))
+            .ToList();
+    }
+
+    private static string Title(string kind) => kind switch
+    {
+        "refresh" => "Water refreshed",
+        "measurement" => "Measurement",
+        _ => "Note",
+    };
+
+    private static IconName IconFor(string kind) => kind switch
+    {
+        "refresh" => IconName.Drop,
+        "measurement" => IconName.Pulse,
+        _ => IconName.Pencil,
+    };
+}

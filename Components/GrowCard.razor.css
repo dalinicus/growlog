@@ -1,0 +1,51 @@
+.grow-card {
+    padding: 1rem 1.1rem 0.9rem;
+}
+
+.gc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.gc-name {
+    margin: 0;
+    overflow: hidden;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gc-meta {
+    margin-top: 0.15rem;
+    font-size: 0.82rem;
+    color: var(--bs-secondary-color);
+}
+
+.gc-strip {
+    margin: 0.9rem 0 0.6rem;
+}
+
+.gc-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    font-size: 0.82rem;
+}
+
+.gc-week {
+    font-weight: 700;
+}
+
+.gc-week span {
+    font-weight: 400;
+    color: var(--bs-secondary-color);
+}
+
+.gc-last {
+    color: var(--bs-secondary-color);
+}

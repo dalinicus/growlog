@@ -1,0 +1,398 @@
+@using System.Globalization
+@implements IAsyncDisposable
+@inject UnitsService Units
+@inject IJSRuntime JS
+
+@{
+    var items = Items().ToList();
+}
+
+@if (items.Count == 0)
+{
+    <ul class="timeline list-unstyled">
+        @AddNode
+    </ul>
+}
+else
+{
+    <ul class="timeline list-unstyled">
+        @if (NewEntryId is null)
+        {
+            @AddNode
+        }
+        @foreach (var item in items)
+        {
+            if (item.Week is { } week)
+            {
+                <li class="week-banner stage-@(week.Stage.ToString().ToLowerInvariant())" @key="week">
+                    <div class="wb-num">@week.WeekNumber</div>
+                    <div class="wb-body">
+                        <div class="wb-eyebrow">Start of week @week.WeekNumber</div>
+                        <div class="wb-title">@week.Stage &middot; @WeekStart(week).ToString("ddd MMM d")</div>
+                        <div class="wb-facts">
+                            <span class="wb-chip">@week.LightHoursOn h light</span>
+                            @if (week.EcTarget is { } ec)
+                            {
+                                <span class="wb-chip">@Units.ConductivityName @Units.Format(UnitKind.Conductivity, ec)</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="wb-watermark" aria-hidden="true">@week.WeekNumber</div>
+                </li>
+                continue;
+            }
+
+            var entry = item.Entry!;
+            var isEditing = editing.Contains(entry.Id) || entry is WaterRefreshEntry { CompletedAt: null };
+            <li id="entry-@entry.Id" class="entry @(isEditing ? "entry-editing" : "")" style="--dot: @DotColor(entry)" @key="entry.Id">
+                <span class="entry-badge"><Icon Name="TypeIcon(entry)" Size="18" /></span>
+
+                <div class="entry-card">
+                    <div class="entry-head">
+                        <div>
+                            <div class="entry-title">
+                                @Title(entry)
+                                @if (fresh.Contains(entry.Id))
+                                {
+                                    <span class="badge rounded-pill text-bg-primary">New</span>
+                                }
+                                @if (entry is MeasurementEntry { WasAdjusted: true })
+                                {
+                                    <span class="badge rounded-pill text-bg-warning">Adjusted</span>
+                                }
+                            </div>
+                            <div class="entry-time">
+                                @if (dateText.TryGetValue(entry.Id, out var chosen))
+                                {
+                                    <input type="datetime-local" class="form-control form-control-sm" aria-label="Date and time" value="@chosen" @onchange="e => dateText[entry.Id] = e.Value?.ToString() ?? string.Empty" />
+                                }
+                                else
+                                {
+                                    @entry.OccurredAt.ToLocalTime().ToString("ddd MMM d \u00b7 h:mm tt")
+                                }
+                            </div>
+                        </div>
+
+                        <div class="entry-actions">
+                            @if (isEditing)
+                            {
+                                @if (!fresh.Contains(entry.Id))
+                                {
+                                    <button class="icon-btn trash" title="Delete" aria-label="Delete entry" @onclick="() => DeleteAsync(entry)">
+                                        <Icon Name="IconName.Trash" />
+                                    </button>
+                                }
+                                <button class="icon-btn date @(dateText.ContainsKey(entry.Id) ? "active" : "")" title="Change date and time" aria-label="Change date and time" @onclick="() => ToggleDate(entry)">
+                                    <Icon Name="IconName.Calendar" />
+                                </button>
+                                @if (CanCancel(entry))
+                                {
+                                    <button class="icon-btn cancel" title="Cancel" aria-label="Cancel" @onclick="() => StopEditing(entry)">
+                                        <Icon Name="IconName.X" />
+                                    </button>
+                                }
+                                <button class="icon-btn save" title="Save" aria-label="Save" @onclick="() => TriggerSaveAsync(entry)">
+                                    <Icon Name="IconName.Check" />
+                                </button>
+                            }
+                            else
+                            {
+                                <button class="icon-btn edit" title="Edit" aria-label="Edit entry" @onclick="() => StartEdit(entry)">
+                                    <Icon Name="IconName.Cog" />
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    @if (entry is MeasurementEntry m)
+                    {
+                        @if (isEditing)
+                        {
+                            <MeasurementEditor Entry="m" Handle="HandleFor(entry)" Target="TargetWeek(entry)" OnSave="SaveAsync" />
+                        }
+                        else
+                        {
+                            <ReadingStats Ph="m.Ph" Ec="m.Ec" PhAfter="m.PhAfter" EcAfter="m.EcAfter" EcTarget="TargetWeek(entry)?.EcTarget" />
+                        }
+                    }
+                    else if (entry is WaterRefreshEntry r)
+                    {
+                        <RefreshEntryView Entry="r" Editing="isEditing" Handle="HandleFor(entry)" Target="TargetWeek(entry)" ShowPrevious="@(r.Id != FirstRefreshId || r.PreviousPh is not null || r.PreviousEc is not null)"
+                                          OnToggleDose="OnToggleDose" OnSave="SaveAsync" />
+                    }
+                    else if (entry is NoteEntry note && isEditing)
+                    {
+                        <NoteEditor Entry="note" Handle="HandleFor(entry)" OnSave="SaveAsync" />
+                    }
+                    else if (entry is PhotoEntry photo)
+                    {
+                        @if (isEditing)
+                        {
+                            <PhotoEditor Entry="photo" Handle="HandleFor(entry)" OnSave="SaveAsync" />
+                        }
+                        else
+                        {
+                            <PhotoGallery Keys="photo.Photos.Select(p => p.Key).ToList()" />
+                        }
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(entry.Notes) && !(isEditing && entry is not WaterRefreshEntry))
+                    {
+                        <div class="@(entry is NoteEntry ? "note-text" : "entry-notes")">@entry.Notes</div>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<LogEntry> Entries { get; set; }
+
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<GrowWeek> Weeks { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateOnly GrowStart { get; set; }
+
+    [Parameter]
+    public EventCallback<LogEntry> OnDelete { get; set; }
+
+    [Parameter]
+    public EventCallback OnAddRefresh { get; set; }
+
+    [Parameter]
+    public EventCallback OnAddMeasurement { get; set; }
+
+    [Parameter]
+    public EventCallback OnAddNote { get; set; }
+
+    [Parameter]
+    public EventCallback OnAddPhoto { get; set; }
+
+    // A refresh copies a week's doses, so it needs at least one week.
+    [Parameter]
+    public bool CanRefresh { get; set; } = true;
+
+    // The gray "..." node at the head of the line, where new entries start.
+    private RenderFragment AddNode => @<li class="entry entry-add" style="--dot: #8a94a6">
+        <span class="entry-badge dots" aria-hidden="true"><span></span><span></span><span></span></span>
+
+        <div class="add-tray">
+            <span class="add-label">Add to log</span>
+            <button type="button" class="add-chip" style="--chip: #0d6efd" disabled="@(!CanRefresh)" @onclick="OnAddRefresh">
+                <Icon Name="IconName.Drop" Size="16" /> Refresh water
+            </button>
+            <button type="button" class="add-chip" style="--chip: #12b886" @onclick="OnAddMeasurement">
+                <Icon Name="IconName.Pulse" Size="16" /> Measurement
+            </button>
+            <button type="button" class="add-chip" style="--chip: #9061f9" @onclick="OnAddNote">
+                <Icon Name="IconName.Pencil" Size="16" /> Note
+            </button>
+            <button type="button" class="add-chip" style="--chip: #f76707" @onclick="OnAddPhoto">
+                <Icon Name="IconName.Camera" Size="16" /> Photo
+            </button>
+        </div>
+    </li>;
+
+    [Parameter]
+    public EventCallback<RefreshDose> OnToggleDose { get; set; }
+
+    // Fires after an entry is edited in place; the parent persists it.
+    [Parameter]
+    public EventCallback<LogEntry> OnSave { get; set; }
+
+    // The entry being added, not yet saved; it opens in edit mode, and cancelling discards it.
+    [Parameter]
+    public int? NewEntryId { get; set; }
+
+    private readonly HashSet<int> fresh = [];
+    private int? lastNewEntryId;
+
+    private int? scrollToId;
+    private IJSObjectReference? module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (scrollToId is not { } id)
+        {
+            return;
+        }
+
+        scrollToId = null;
+        module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/LogTimeline.razor.js");
+        await module.InvokeVoidAsync("scrollToEntry", $"entry-{id}");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is not null)
+        {
+            await module.DisposeAsync();
+        }
+    }
+
+    // One handle per entry so the header Save button can reach the open editor.
+    private readonly Dictionary<int, EditorHandle> handles = [];
+
+    private EditorHandle HandleFor(LogEntry entry)
+    {
+        if (!handles.TryGetValue(entry.Id, out var handle))
+        {
+            handles[entry.Id] = handle = new EditorHandle();
+        }
+
+        return handle;
+    }
+
+    private Task TriggerSaveAsync(LogEntry entry) => HandleFor(entry).Save?.Invoke() ?? Task.CompletedTask;
+
+    // A refresh uses the week it applied; other entries use the week their date falls in.
+    private GrowWeek? TargetWeek(LogEntry entry)
+    {
+        if (entry is WaterRefreshEntry refresh && Weeks.FirstOrDefault(w => w.Id == refresh.GrowWeekId) is { } applied)
+        {
+            return applied;
+        }
+
+        if (Weeks.Count == 0)
+        {
+            return null;
+        }
+
+        var ordered = Weeks.OrderBy(w => w.WeekNumber).ToList();
+        var day = DateOnly.FromDateTime(entry.OccurredAt.ToLocalTime().DateTime).DayNumber - GrowStart.DayNumber;
+        return ordered[Math.Clamp(day / 7, 0, ordered.Count - 1)];
+    }
+
+    // An unsaved refresh that wasn't just added has nothing to cancel back to.
+    private bool CanCancel(LogEntry entry) =>
+        entry is not WaterRefreshEntry refresh || fresh.Contains(refresh.Id) || refresh.CompletedAt is not null;
+
+    protected override void OnParametersSet()
+    {
+        if (NewEntryId is not { } id)
+        {
+            lastNewEntryId = null;
+        }
+        else if (id != lastNewEntryId)
+        {
+            lastNewEntryId = id;
+            fresh.Add(id);
+            editing.Add(id);
+        }
+    }
+
+    private readonly HashSet<int> editing = [];
+
+    // Entries with the date editor open, holding the datetime-local text being edited.
+    private readonly Dictionary<int, string> dateText = [];
+
+    private const string DateFormat = "yyyy-MM-ddTHH:mm";
+
+    private record Item(DateTimeOffset At, LogEntry? Entry, GrowWeek? Week);
+
+    private DateOnly WeekStart(GrowWeek week) => GrowStart.AddDays(7 * (week.WeekNumber - 1));
+
+    // A grow's first refresh has no old water to measure.
+    private int? FirstRefreshId => Entries.OfType<WaterRefreshEntry>().MinBy(e => e.OccurredAt)?.Id;
+
+    // Entries plus a start-of-week banner for each week that has begun (week 1 always), newest first.
+    private IEnumerable<Item> Items()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var first = Weeks.Count > 0 ? Weeks.Min(w => w.WeekNumber) : -1;
+        var markers = Weeks
+            .Where(w => w.WeekNumber == first || WeekStart(w) <= today)
+            .Select(w => new Item(new DateTimeOffset(WeekStart(w).ToDateTime(TimeOnly.MinValue)), null, w));
+
+        IEnumerable<LogEntry> all = Entries;
+
+        // A new entry stays on top while it's edited, wherever its date puts it.
+        return all
+            .Select(e => new Item(e.OccurredAt, e, null))
+            .Concat(markers)
+            .OrderByDescending(i => i.Entry is not null && fresh.Contains(i.Entry.Id))
+            .ThenByDescending(i => i.At)
+            .ThenBy(i => i.Entry is null ? 1 : 0);
+    }
+
+    private void StartEdit(LogEntry entry) => editing.Add(entry.Id);
+
+    private void ClearState(LogEntry entry)
+    {
+        editing.Remove(entry.Id);
+        dateText.Remove(entry.Id);
+        handles.Remove(entry.Id);
+    }
+
+    // Cancelling a just-added entry discards it.
+    private async Task StopEditing(LogEntry entry)
+    {
+        ClearState(entry);
+        if (fresh.Remove(entry.Id))
+        {
+            await OnDelete.InvokeAsync(entry);
+        }
+    }
+
+    private void ToggleDate(LogEntry entry)
+    {
+        if (!dateText.Remove(entry.Id))
+        {
+            dateText[entry.Id] = entry.OccurredAt.ToLocalTime().ToString(DateFormat, CultureInfo.InvariantCulture);
+        }
+    }
+
+    private async Task SaveAsync(LogEntry entry)
+    {
+        if (dateText.TryGetValue(entry.Id, out var text)
+            && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        {
+            entry.OccurredAt = new DateTimeOffset(DateTime.SpecifyKind(local, DateTimeKind.Local));
+        }
+
+        ClearState(entry);
+        fresh.Remove(entry.Id);
+        await OnSave.InvokeAsync(entry);
+
+        // A saved draft has its real id by now.
+        scrollToId = entry.Id;
+    }
+
+    private async Task DeleteAsync(LogEntry entry)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete this {Title(entry).ToLowerInvariant()} entry? This can't be undone."))
+        {
+            return;
+        }
+
+        ClearState(entry);
+        await OnDelete.InvokeAsync(entry);
+    }
+
+    private static string Title(LogEntry entry) => entry switch
+    {
+        WaterRefreshEntry => "Water refreshed",
+        MeasurementEntry => "Measurement",
+        PhotoEntry => "Photo",
+        _ => "Note",
+    };
+
+    private static string DotColor(LogEntry entry) => entry switch
+    {
+        WaterRefreshEntry => "#0d6efd",
+        MeasurementEntry => "#12b886",
+        PhotoEntry => "#f76707",
+        _ => "#9061f9",
+    };
+
+    private static IconName TypeIcon(LogEntry entry) => entry switch
+    {
+        WaterRefreshEntry => IconName.Drop,
+        MeasurementEntry => IconName.Pulse,
+        PhotoEntry => IconName.Camera,
+        _ => IconName.Pencil,
+    };
+}

@@ -1,0 +1,30 @@
+<div class="gallery">
+    @foreach (var photoKey in Keys)
+    {
+        <div class="tile" @key="photoKey">
+            <a href="photos/@photoKey" target="_blank" rel="noopener">
+                <img src="photos/@photoKey" alt="Grow photo" loading="lazy" />
+            </a>
+            @if (OnRemove.HasDelegate)
+            {
+                <button type="button" class="remove" title="Remove" aria-label="Remove photo" @onclick="() => OnRemove.InvokeAsync(photoKey)">
+                    <Icon Name="IconName.X" Size="14" />
+                </button>
+            }
+        </div>
+    }
+    @Extra
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<string> Keys { get; set; }
+
+    // When set, each photo shows a remove button.
+    [Parameter]
+    public EventCallback<string> OnRemove { get; set; }
+
+    // Shown as the last cell of the grid.
+    [Parameter]
+    public RenderFragment? Extra { get; set; }
+}

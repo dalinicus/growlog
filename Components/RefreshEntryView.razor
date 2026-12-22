@@ -1,0 +1,142 @@
+@using System.Globalization
+@inject UnitsService Units
+
+@if (Expanded)
+{
+    <div class="mt-2" style="max-width: 40rem">
+        @if (ShowPrevious)
+        {
+            <h6>1. Previous water</h6>
+            <ReadingInputs @bind-Ph="previousPh" @bind-Ec="previousEc" ShowTarget="false" />
+        }
+
+        <h6 class="mt-3">@(ShowPrevious ? "2" : "1"). Nutrients</h6>
+        @if (Entry.Doses.Count == 0)
+        {
+            <p class="text-muted">No nutrients.</p>
+        }
+        else
+        {
+            var ordered = Entry.Doses.OrderBy(d => d.MixOrder).ToList();
+            <ol class="list-unstyled mb-0">
+                @for (var i = 0; i < ordered.Count; i++)
+                {
+                    var dose = ordered[i];
+                    <DoseCard Dose="dose" Number="i + 1" ReservoirLiters="Entry.ReservoirLiters"
+                              Checkable="true" Added="dose.AddedAt is not null" OnToggle="() => OnToggleDose.InvokeAsync(dose)" />
+                }
+            </ol>
+        }
+
+        <h6 class="mt-3">@(ShowPrevious ? "3" : "2"). Final values after adjusting</h6>
+        <ReadingInputs @bind-Ph="finalPh" @bind-Ec="finalEc" PhTarget="Target?.PhTarget" EcTarget="Target?.EcTarget" />
+    </div>
+}
+else
+{
+    <div class="small mt-1">
+        <ReadingStats Ph="@(Entry.PreviousPh ?? Entry.FinalPh)" PhAfter="@(Entry.PreviousPh is null ? null : Entry.FinalPh)"
+                      Ec="@(Entry.PreviousEc ?? Entry.FinalEc)" EcAfter="@(Entry.PreviousEc is null ? null : Entry.FinalEc)" EcTarget="Target?.EcTarget" />
+
+        @if (Entry.Doses.Count > 0)
+        {
+            <ul class="list-unstyled my-2">
+                @foreach (var dose in Entry.Doses.OrderBy(d => d.MixOrder))
+                {
+                    var added = dose.AddedAt is not null;
+                    var color = dose.Nutrient?.Color ?? "#6c757d";
+                    <li class="d-flex align-items-center gap-2 py-1">
+                        <span class="flex-grow-1">
+                            <span class="d-inline-block rounded-pill px-3 fw-bold text-white text-center text-nowrap text-truncate"
+                                  style="width: 11.5rem; background: @color; border: 1.5px solid color-mix(in srgb, @color 60%, #000); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); line-height: 1.5; vertical-align: middle">@dose.Nutrient?.Name</span>
+                        </span>
+                        <span class="text-muted">@Amount(dose)</span>
+                        <span class="badge @(added ? "text-bg-success" : "text-bg-secondary")">@(added ? "Added" : "Not added")</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+}
+
+@code {
+    // Edited in place; the parent persists it from OnSave.
+    [Parameter, EditorRequired]
+    public required WaterRefreshEntry Entry { get; set; }
+
+    // Skipped for a grow's first refresh, which has no old water.
+    [Parameter]
+    public bool ShowPrevious { get; set; }
+
+    // The user opened the entry for editing; an unsaved entry is always open.
+    [Parameter]
+    public bool Editing { get; set; }
+
+    [Parameter]
+    public EventCallback<RefreshDose> OnToggleDose { get; set; }
+
+    [Parameter]
+    public EventCallback<LogEntry> OnSave { get; set; }
+
+    // Registers this editor's save with the header Save button.
+    [Parameter]
+    public EditorHandle? Handle { get; set; }
+
+    // The week applied, for its pH and EC targets.
+    [Parameter]
+    public PlannedWeek? Target { get; set; }
+    private bool wasEditing;
+    private decimal? previousPh;
+    private decimal? previousEc;
+    private decimal? finalPh;
+    private decimal? finalEc;
+
+    // Open until first saved; after that it collapses to a summary.
+    private bool Expanded => Entry.CompletedAt is null || Editing;
+
+    protected override void OnInitialized()
+    {
+        LoadFields();
+
+        if (Handle is not null)
+        {
+            Handle.Save = SaveAsync;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Editing && !wasEditing)
+        {
+            LoadFields();
+        }
+
+        wasEditing = Editing;
+    }
+
+    private void LoadFields()
+    {
+        previousPh = Entry.PreviousPh;
+        previousEc = Entry.PreviousEc;
+        finalPh = Entry.FinalPh;
+        finalEc = Entry.FinalEc;
+    }
+
+    private async Task SaveAsync()
+    {
+        Entry.PreviousPh = previousPh;
+        Entry.PreviousEc = previousEc;
+        Entry.FinalPh = finalPh;
+        Entry.FinalEc = finalEc;
+        Entry.CompletedAt ??= DateTimeOffset.UtcNow;
+        await OnSave.InvokeAsync(Entry);
+    }
+
+    private string Amount(RefreshDose dose) => Entry.ReservoirLiters is { } liters
+        ? (dose.MlPerLiter * liters).ToString("0.0") + " ml"
+        : Units.Format(UnitKind.Dose, dose.MlPerLiter);
+
+    private static string Ph(decimal? value) => value?.ToString("0.0#", CultureInfo.InvariantCulture) ?? "-";
+
+    private string Ec(decimal? value) => value is { } v ? Units.FormatValue(UnitKind.Conductivity, v) : "-";
+}

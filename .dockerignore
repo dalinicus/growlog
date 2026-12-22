@@ -1,0 +1,11 @@
+**/bin
+**/obj
+data
+.vscode
+.git
+.github
+Dockerfile
+.dockerignore
+docker-compose.yml
+appsettings.Development.json
+*.md

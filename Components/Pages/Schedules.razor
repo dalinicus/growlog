@@ -1,0 +1,75 @@
+@page "/schedules"
+@rendermode InteractiveServer
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+@inject NavigationManager Navigation
+
+<PageTitle>Schedules</PageTitle>
+
+<PageHeader Title="Schedules" Subtitle="Reusable week-by-week plans for light, nutrients and targets.">
+    <form class="d-flex gap-2" @onsubmit="CreateAsync">
+        <input class="form-control" placeholder="New schedule name" aria-label="New schedule name" @bind="newName" @bind:event="oninput" />
+        <button type="submit" class="btn btn-primary text-nowrap" disabled="@string.IsNullOrWhiteSpace(newName)">Create</button>
+    </form>
+</PageHeader>
+
+@if (schedules is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="card-grid">
+        @foreach (var s in schedules)
+        {
+            <a class="surface surface-link schedule-card" href="schedules/@s.Id">
+                <div class="sc-top">
+                    <h3 class="sc-name">@s.Name</h3>
+                    @if (s.IsBuiltIn)
+                    {
+                        <span class="badge rounded-pill text-bg-secondary">Built-in</span>
+                    }
+                </div>
+                <p class="sc-desc">@(string.IsNullOrWhiteSpace(s.Description) ? "No description." : s.Description)</p>
+                <StageStrip Stages="s.Stages" />
+                <div class="sc-foot">@s.Stages.Count @(s.Stages.Count == 1 ? "week" : "weeks")</div>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private record Row(int Id, string Name, string? Description, bool IsBuiltIn, List<GrowStage> Stages);
+
+    private List<Row>? schedules;
+    private string newName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        schedules = await db.Schedules
+            .OrderByDescending(s => s.BuiltInKey != null)
+            .ThenBy(s => s.Name)
+            .Select(s => new Row(
+                s.Id,
+                s.Name,
+                s.Description,
+                s.BuiltInKey != null,
+                s.Weeks.OrderBy(w => w.WeekNumber).Select(w => w.Stage).ToList()))
+            .ToListAsync();
+    }
+
+    private async Task CreateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var schedule = new Schedule { Name = newName.Trim() };
+        db.Schedules.Add(schedule);
+        await db.SaveChangesAsync();
+
+        Navigation.NavigateTo($"schedules/{schedule.Id}");
+    }
+}

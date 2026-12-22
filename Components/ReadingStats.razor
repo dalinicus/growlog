@@ -1,0 +1,81 @@
+@using System.Globalization
+@inject UnitsService Units
+
+<div class="readout">
+    <div class="tile tile-ph">
+        <span class="tile-label">pH</span>
+        <span class="tile-row">
+            <span class="tile-value">@Value(FormatPh(Ph), FormatPh(PhAfter))</span>
+        </span>
+        <span class="ph-scale">
+            <span class="ph-track"></span>
+            @if (Ph is { } before && PhAfter is not null)
+            {
+                <span class="marker marker-before" style="left: @PhPos(before)%"></span>
+            }
+            @if ((PhAfter ?? Ph) is { } phNow)
+            {
+                <span class="marker" style="left: @PhPos(phNow)%"></span>
+            }
+        </span>
+    </div>
+
+    <div class="tile tile-ec">
+        <span class="tile-label">@Units.ConductivityName</span>
+        <span class="tile-row">
+            <span class="tile-value">@Value(FormatEc(Ec), FormatEc(EcAfter))</span>
+            <span class="tile-unit">@Units.ConductivityLabel</span>
+        </span>
+        <span class="ec-bar">
+            @if (Ec is { } ecFrom && EcAfter is { } ecTo)
+            {
+                <span class="ec-fill ec-fill-split" style="width: @EcPos(Math.Min(ecFrom, ecTo))%"></span>
+                <span class="ec-delta @(ecTo >= ecFrom ? "ec-up" : "ec-down")" style="left: @EcPos(Math.Min(ecFrom, ecTo))%; width: @EcPos(Math.Abs(ecTo - ecFrom))%"></span>
+            }
+            else
+            {
+                <span class="ec-fill" style="width: @EcPos(Ec ?? 0)%"></span>
+            }
+            @if (EcTarget is { } ecTarget)
+            {
+                <span class="target-tick" style="--at: @EcPos(ecTarget)%"></span>
+            }
+        </span>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public decimal? Ph { get; set; }
+
+    // Canonical mS/cm.
+    [Parameter]
+    public decimal? Ec { get; set; }
+
+    // When set, the value reads "before, chevron, after".
+    [Parameter]
+    public decimal? PhAfter { get; set; }
+
+    [Parameter]
+    public decimal? EcAfter { get; set; }
+
+    // The week's EC target, canonical mS/cm; shown as a tick on the bar.
+    [Parameter]
+    public decimal? EcTarget { get; set; }
+
+    // Same ranges as the entry tiles: pH 4.5 to 8, EC 0 to 3 mS/cm.
+    private static string PhPos(decimal ph) => Percent((ph - 4.5m) / 3.5m);
+
+    private static string EcPos(decimal ec) => Percent(ec / 3m);
+
+    private static string Percent(decimal fraction) =>
+        (Math.Clamp(fraction, 0, 1) * 100).ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string? FormatPh(decimal? value) => value?.ToString("0.0#", CultureInfo.InvariantCulture);
+
+    private string? FormatEc(decimal? value) => value is { } v ? Units.FormatValue(UnitKind.Conductivity, v) : null;
+
+    private RenderFragment Value(string? before, string? after) => after is null
+        ? @<text>@(before ?? "-")</text>
+        : @<text><span class="tile-before">@(before ?? "-")</span><span class="tile-chevron" role="img" aria-label="to"></span>@after</text>;
+}

@@ -1,0 +1,159 @@
+/* Same tiles as the entry editor (ReadingInputs): pH over EC, each with a label, value and scale. */
+.readout {
+    display: flex;
+    flex-direction: column;
+    max-width: 24rem;
+    margin-top: 0.7rem;
+    gap: 0.75rem;
+}
+
+.tile {
+    --accent: #12b886;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 0.1rem 0.7rem;
+    padding: 0.4rem 0.75rem 0.5rem;
+    border-radius: 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--bs-body-bg));
+}
+
+.tile-ph { --accent: #12b886; }
+.tile-ec { --accent: #4c6ef5; }
+
+.tile-label {
+    min-width: 1.6rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--accent) 75%, var(--bs-emphasis-color));
+}
+
+.tile-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-height: 1.75rem;
+    white-space: nowrap;
+}
+
+.tile-value {
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.tile-unit {
+    font-size: 0.72rem;
+    color: var(--bs-secondary-color);
+}
+
+.tile-before {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--bs-secondary-color);
+}
+
+.tile-chevron {
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin: 0 0.55rem 0.15rem 0.35rem;
+    border-top: 2px solid var(--bs-tertiary-color);
+    border-right: 2px solid var(--bs-tertiary-color);
+    transform: rotate(45deg);
+}
+
+/* pH strip, 4.5 to 8; same zones as the editor. */
+.ph-scale {
+    grid-column: 1 / -1;
+    position: relative;
+    display: block;
+    height: 0.55rem;
+    margin: 0.4rem 0 0.15rem;
+}
+
+.ph-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+        #e03131 0%, #e03131 11.4%,
+        #fab005 20%,
+        #51cf66 28.6%, #51cf66 35.7%,
+        #339af0 38.6%, #339af0 47.1%,
+        #51cf66 50%, #51cf66 57.1%,
+        #fab005 65.7%,
+        #e03131 74.3%, #e03131 100%);
+}
+
+.ec-bar {
+    grid-column: 1 / -1;
+    position: relative;
+    display: block;
+    height: 0.3rem;
+    margin-top: 0.25rem;
+    border-radius: 999px;
+    background: var(--bs-secondary-bg);
+}
+
+.ec-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #74c0fc, #4c6ef5);
+}
+
+.ec-fill-split {
+    border-radius: 999px 0 0 999px;
+}
+
+/* The change between readings: striped blue when EC went up, gray when it came down. */
+.ec-delta {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 0 999px 999px 0;
+}
+
+.ec-up {
+    background: repeating-linear-gradient(135deg, #4c6ef5 0 4px, #a5b4fc 4px 8px);
+}
+
+.ec-down {
+    background: repeating-linear-gradient(135deg, #adb5bd 0 4px, #dee2e6 4px 8px);
+}
+
+.target-tick {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    left: var(--at);
+    width: 3px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: var(--bs-emphasis-color);
+}
+
+.marker {
+    position: absolute;
+    top: 50%;
+    width: 0.75rem;
+    height: 0.75rem;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--bs-body-bg);
+    border: 2px solid var(--bs-emphasis-color);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* The reading before an adjustment, as a hollow dot. */
+.marker-before {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid color-mix(in srgb, var(--bs-emphasis-color) 60%, transparent);
+    background: transparent;
+    box-shadow: none;
+}

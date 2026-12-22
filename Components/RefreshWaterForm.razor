@@ -1,0 +1,70 @@
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+@inject UnitsService Units
+
+<div class="card mb-3 border-primary">
+    <div class="card-header">
+        <h5 class="mb-0">Refresh water</h5>
+    </div>
+    <div class="card-body" style="max-width: 36rem">
+        <label class="form-label" for="refresh-week">Apply schedule week</label>
+        <select id="refresh-week" class="form-select w-auto mb-2" @bind="weekId">
+            @foreach (var w in Weeks)
+            {
+                <option value="@w.Id">Week @w.WeekNumber (@w.Stage)</option>
+            }
+        </select>
+
+        <p class="small text-muted mt-3">
+            That week's nutrients are added to the log as a checklist@(ReservoirLiters is { } liters ? $" for {Units.Format(UnitKind.Volume, liters)} of water" : "").
+        </p>
+
+        <button class="btn btn-primary" @onclick="SaveAsync">Start</button>
+        <button class="btn btn-link" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int GrowId { get; set; }
+
+    // Weeks must have their nutrients loaded.
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<GrowWeek> Weeks { get; set; }
+
+    [Parameter]
+    public int? DefaultWeekId { get; set; }
+
+    [Parameter]
+    public decimal? ReservoirLiters { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnSaved { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    private int weekId;
+
+    protected override void OnInitialized() => weekId = DefaultWeekId ?? Weeks[0].Id;
+
+    private async Task SaveAsync()
+    {
+        var week = Weeks.First(w => w.Id == weekId);
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        var entry = new WaterRefreshEntry
+        {
+            GrowId = GrowId,
+            GrowWeekId = week.Id,
+            ReservoirLiters = ReservoirLiters,
+            Doses = week.Nutrients
+                .OrderBy(n => n.MixOrder)
+                .Select(n => new RefreshDose { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .ToList(),
+        };
+
+        db.LogEntries.Add(entry);
+        await db.SaveChangesAsync();
+        await OnSaved.InvokeAsync(entry.Id);
+    }
+}

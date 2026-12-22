@@ -1,0 +1,49 @@
+@inject UnitsService Units
+
+<li class="dose @(Added ? "dose-added" : "")" style="--nc: @(Dose.Nutrient?.Color ?? "#6c757d")">
+    <span class="dose-num">@Number</span>
+    <div class="dose-body">
+        <div class="dose-name">@Dose.Nutrient?.Name</div>
+        @if (!string.IsNullOrWhiteSpace(Dose.Nutrient?.Hint))
+        {
+            <div class="dose-hint">@Dose.Nutrient!.Hint</div>
+        }
+    </div>
+    <div class="dose-amount-wrap">
+        @if (ReservoirLiters is { } volume)
+        {
+            <div><span class="dose-amount">@((Dose.MlPerLiter * volume).ToString("0.0"))</span><span class="dose-unit">ml</span></div>
+            <div class="dose-sub">@Units.Format(UnitKind.Dose, Dose.MlPerLiter)</div>
+        }
+        else
+        {
+            <div><span class="dose-amount">@Units.FormatValue(UnitKind.Dose, Dose.MlPerLiter)</span><span class="dose-unit">@Units.DoseUnit</span></div>
+        }
+    </div>
+    @if (Checkable)
+    {
+        <input class="form-check-input dose-check" type="checkbox" aria-label="Mark @Dose.Nutrient?.Name as added"
+               checked="@Added" @onchange="() => OnToggle.InvokeAsync()" />
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public required PlannedDose Dose { get; set; }
+
+    [Parameter]
+    public int Number { get; set; }
+
+    // When set, shows total ml for this much water, with ml/L underneath.
+    [Parameter]
+    public decimal? ReservoirLiters { get; set; }
+
+    [Parameter]
+    public bool Checkable { get; set; }
+
+    [Parameter]
+    public bool Added { get; set; }
+
+    [Parameter]
+    public EventCallback OnToggle { get; set; }
+}
