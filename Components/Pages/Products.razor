@@ -1,0 +1,129 @@
+@page "/products"
+@rendermode InteractiveServer
+@using System.Text.RegularExpressions
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+
+<PageTitle>Products</PageTitle>
+
+<PageHeader Title="Products" Subtitle="Everything you add to the reservoir, each in its bottle color." />
+
+<form class="surface add-form" @onsubmit="AddAsync">
+    <input type="color" class="form-control form-control-color" title="Bottle color" aria-label="Bottle color" @bind="newColor" />
+    <select class="form-select category-select" aria-label="Category" @bind="newCategory">
+        @foreach (var category in Enum.GetValues<ProductCategory>())
+        {
+            <option value="@category">@category.Label()</option>
+        }
+    </select>
+    <input class="form-control" placeholder="Name" aria-label="Name" @bind="newName" @bind:event="oninput" />
+    <input class="form-control" placeholder="Brand (optional)" aria-label="Brand" @bind="newBrand" @bind:event="oninput" />
+    <button type="submit" class="btn btn-primary text-nowrap" disabled="@string.IsNullOrWhiteSpace(newName)">Add product</button>
+</form>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger mt-3">@error</div>
+}
+
+@if (products is null)
+{
+    <p class="mt-3"><em>Loading...</em></p>
+}
+else
+{
+    @foreach (var category in Enum.GetValues<ProductCategory>())
+    {
+        var inCategory = products.Where(p => p.Category == category).ToList();
+        if (inCategory.Count == 0)
+        {
+            continue;
+        }
+
+        <h5 class="category-heading">@category.PluralLabel()</h5>
+        <div class="card-grid product-grid">
+            @foreach (var p in inCategory)
+            {
+                <div class="surface product-card" style="--nc: @p.Color">
+                    <span class="product-pill">@p.Name</span>
+                    <div class="product-info">
+                        <span>@(p.Brand ?? "Custom")</span>
+                        @if (!string.IsNullOrWhiteSpace(p.Hint))
+                        {
+                            <small>@p.Hint</small>
+                        }
+                    </div>
+                    @if (p.IsBuiltIn)
+                    {
+                        <span class="badge rounded-pill text-bg-secondary">Built-in</span>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(p.Id)">Delete</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private static readonly Regex HexColor = new("^#[0-9a-fA-F]{6}$");
+
+    private List<Product>? products;
+    private string newName = "";
+    private string? newBrand;
+    private string newColor = "#0d6efd";
+    private ProductCategory newCategory = ProductCategory.Nutrient;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        products = await db.Products
+            .AsNoTracking()
+            .OrderByDescending(p => p.BuiltInKey != null)
+            .ThenBy(p => p.Name)
+            .ToListAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newName) || !HexColor.IsMatch(newColor))
+        {
+            return;
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.Products.Add(new Product
+        {
+            Name = newName.Trim(),
+            Brand = string.IsNullOrWhiteSpace(newBrand) ? null : newBrand.Trim(),
+            Category = newCategory,
+            Color = newColor.ToLowerInvariant(),
+        });
+        await db.SaveChangesAsync();
+
+        newName = "";
+        newBrand = null;
+        error = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        try
+        {
+            await db.Products.Where(p => p.Id == id && p.BuiltInKey == null).ExecuteDeleteAsync();
+            error = null;
+        }
+        catch (DbUpdateException)
+        {
+            error = "That product is used by a schedule or grow and can't be deleted.";
+        }
+
+        await LoadAsync();
+    }
+}

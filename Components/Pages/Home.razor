@@ -2,7 +2,7 @@
 @rendermode InteractiveServer
 @inject IDbContextFactory<GrowLogDbContext> DbFactory
 
-<PageTitle>grow-log</PageTitle>
+<PageTitle>growlog</PageTitle>
 
 <PageHeader Title="Your grows" Subtitle="@DateTime.Today.ToString("dddd, MMMM d")">
     <a class="btn btn-primary" href="grows/new">New grow</a>
@@ -93,26 +93,26 @@ else
                 GrowName = e.Grow!.Name,
                 e.OccurredAt,
                 IsRefresh = e is WaterRefreshEntry,
-                IsMeasurement = e is MeasurementEntry,
+                IsCheck = e is WaterCheckEntry,
             })
             .ToListAsync();
 
         recent = rows
-            .Select(r => new Activity(r.GrowId, r.GrowName, r.OccurredAt, r.IsRefresh ? "refresh" : r.IsMeasurement ? "measurement" : "note"))
+            .Select(r => new Activity(r.GrowId, r.GrowName, r.OccurredAt, r.IsRefresh ? "refresh" : r.IsCheck ? "check" : "note"))
             .ToList();
     }
 
     private static string Title(string kind) => kind switch
     {
         "refresh" => "Water refreshed",
-        "measurement" => "Measurement",
+        "check" => "Water check",
         _ => "Note",
     };
 
     private static IconName IconFor(string kind) => kind switch
     {
         "refresh" => IconName.Drop,
-        "measurement" => IconName.Pulse,
+        "check" => IconName.Pulse,
         _ => IconName.Pencil,
     };
 }

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace grow_log.Services;
+namespace growlog.Services;
 
 public class PhotoStorageOptions
 {

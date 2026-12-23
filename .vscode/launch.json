@@ -2,11 +2,11 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "grow-log",
+      "name": "growlog",
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build",
-      "program": "${workspaceFolder}/bin/Debug/net10.0/grow-log.dll",
+      "program": "${workspaceFolder}/bin/Debug/net10.0/growlog.dll",
       "cwd": "${workspaceFolder}",
       "stopAtEntry": false,
       "env": {

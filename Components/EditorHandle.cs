@@ -1,4 +1,4 @@
-namespace grow_log.Components;
+namespace growlog.Components;
 
 // Lets the timeline header's Save button trigger the editor shown in the entry body.
 public sealed class EditorHandle

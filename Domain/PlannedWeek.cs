@@ -1,4 +1,4 @@
-namespace grow_log.Domain;
+namespace growlog.Domain;
 
 // Fields shared by a schedule's weeks and a grow's planned weeks.
 public abstract class PlannedWeek
@@ -28,8 +28,8 @@ public abstract class PlannedWeek
 
 public abstract class PlannedDose
 {
-    public int NutrientId { get; set; }
-    public Nutrient? Nutrient { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
     public decimal MlPerLiter { get; set; }
 
     // 1-based position in the order the products are added to the reservoir.

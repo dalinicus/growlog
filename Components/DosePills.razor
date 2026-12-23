@@ -1,0 +1,44 @@
+@inject UnitsService Units
+
+@if (Doses.Count > 0)
+{
+    <ul class="list-unstyled mt-2 mb-0">
+        @foreach (var dose in Doses.OrderBy(d => d.MixOrder))
+        {
+            var added = dose.AddedAt is not null;
+            var color = dose.Product?.Color ?? "#6c757d";
+            <li class="d-flex align-items-center gap-2 py-1">
+                <span class="flex-grow-1">
+                    <span class="d-inline-block rounded-pill px-3 fw-bold text-white text-center text-nowrap text-truncate"
+                          style="width: 11.5rem; background: @color; border: 1.5px solid color-mix(in srgb, @color 60%, #000); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); line-height: 1.5; vertical-align: middle">@dose.Product?.Name</span>
+                </span>
+                <span class="text-muted">@Amount(dose)</span>
+                <span class="badge @(added ? "text-bg-success" : "text-bg-secondary")">@(added ? "Added" : "Not added")</span>
+            </li>
+        }
+    </ul>
+}
+else if (ShowEmpty)
+{
+    <div class="mt-2 py-1">
+        <span class="d-inline-block rounded-pill px-3 fw-bold text-white text-center text-nowrap"
+              style="width: 11.5rem; background: #6c757d; border: 1.5px solid color-mix(in srgb, #6c757d 60%, #000); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); line-height: 1.5; vertical-align: middle">No products</span>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<EntryDose> Doses { get; set; }
+
+    // Total ml for this much water; without it the per-volume dose is shown.
+    [Parameter]
+    public decimal? ReservoirLiters { get; set; }
+
+    // Shows a "No products" pill when there are none.
+    [Parameter]
+    public bool ShowEmpty { get; set; }
+
+    private string Amount(EntryDose dose) => ReservoirLiters is { } liters
+        ? (dose.MlPerLiter * liters).ToString("0.0") + " ml"
+        : Units.Format(UnitKind.Dose, dose.MlPerLiter);
+}

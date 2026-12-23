@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using grow_log.Data;
+using growlog.Data;
 
 #nullable disable
 
-namespace grow_log.Migrations
+namespace growlog.Migrations
 {
     [DbContext(typeof(GrowLogDbContext))]
     [Migration("20261222042352_InitialCreate")]

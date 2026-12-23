@@ -1,4 +1,4 @@
-namespace grow_log.Components;
+namespace growlog.Components;
 
 public enum IconName
 {
@@ -10,6 +10,7 @@ public enum IconName
     Calendar,
     Check,
     X,
+    Plus,
     Home,
     Leaf,
     Flask,

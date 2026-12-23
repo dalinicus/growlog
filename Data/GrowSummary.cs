@@ -1,7 +1,7 @@
-using grow_log.Domain;
+using growlog.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace grow_log.Data;
+namespace growlog.Data;
 
 // A grow with just enough detail to draw a card: its stages by week and its latest log entry.
 public record GrowSummary(

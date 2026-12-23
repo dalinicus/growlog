@@ -18,8 +18,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore grow-log.csproj
-      - run: dotnet build grow-log.csproj -c Release --no-restore
+      - run: dotnet restore growlog.csproj
+      - run: dotnet build growlog.csproj -c Release --no-restore
 
   docker:
     needs: build

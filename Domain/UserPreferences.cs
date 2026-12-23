@@ -1,4 +1,4 @@
-namespace grow_log.Domain;
+namespace growlog.Domain;
 
 // Single-row table (Id = 1); the app has one user.
 public class UserPreferences

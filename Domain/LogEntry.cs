@@ -1,4 +1,4 @@
-namespace grow_log.Domain;
+namespace growlog.Domain;
 
 // One item in a grow's timeline; each subtype has its own columns.
 public abstract class LogEntry
@@ -10,10 +10,13 @@ public abstract class LogEntry
 
     // Free text; the body of a NoteEntry.
     public string? Notes { get; set; }
+
+    // Products added; used by water refreshes and water checks.
+    public List<EntryDose> Doses { get; set; } = [];
 }
 
-// Ph/Ec are the reading, or the values before an adjustment; the After values are set only if adjusted.
-public class MeasurementEntry : LogEntry
+// Ph/Ec are the reading, or the values before an adjustment; the After values and Doses record the adjustment.
+public class WaterCheckEntry : LogEntry
 {
     public decimal? Ph { get; set; }
 
@@ -23,7 +26,10 @@ public class MeasurementEntry : LogEntry
     public decimal? PhAfter { get; set; }
     public decimal? EcAfter { get; set; }
 
-    public bool WasAdjusted => PhAfter is not null || EcAfter is not null;
+    // Snapshot of the grow's reservoir size at the time, for total doses.
+    public decimal? ReservoirLiters { get; set; }
+
+    public bool WasAdjusted => PhAfter is not null || EcAfter is not null || Doses.Count > 0;
 }
 
 public class NoteEntry : LogEntry;
@@ -44,7 +50,7 @@ public class EntryPhoto
     public required string Key { get; set; }
 }
 
-// The week's nutrient schedule is copied into Doses when the water is refreshed.
+// The week's product schedule is copied into Doses when the water is refreshed.
 public class WaterRefreshEntry : LogEntry
 {
     // The grow week whose schedule was applied.
@@ -64,15 +70,13 @@ public class WaterRefreshEntry : LogEntry
 
     // Set when the record is saved; until then the entry stays open for editing.
     public DateTimeOffset? CompletedAt { get; set; }
-
-    public List<RefreshDose> Doses { get; set; } = [];
 }
 
-public class RefreshDose : PlannedDose
+public class EntryDose : PlannedDose
 {
     public int Id { get; set; }
-    public int WaterRefreshEntryId { get; set; }
-    public WaterRefreshEntry? Entry { get; set; }
+    public int EntryId { get; set; }
+    public LogEntry? Entry { get; set; }
 
     // Set when the product has been added to the reservoir.
     public DateTimeOffset? AddedAt { get; set; }

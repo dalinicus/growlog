@@ -1,4 +1,4 @@
-namespace grow_log.Services;
+namespace growlog.Services;
 
 public static class TimeText
 {

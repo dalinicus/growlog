@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace grow_log.Migrations
+namespace growlog.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration

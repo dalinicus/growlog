@@ -1,7 +1,7 @@
-using grow_log.Domain;
+using growlog.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace grow_log.Data;
+namespace growlog.Data;
 
 // Development only: a grow that has just started week 4 after three completed refreshes.
 public static class DevDataSeeder
@@ -15,7 +15,7 @@ public static class DevDataSeeder
 
         var schedule = await db.Schedules
             .Include(s => s.Weeks)
-                .ThenInclude(w => w.Nutrients)
+                .ThenInclude(w => w.Products)
             .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.BuiltInKey == BuiltInDataSeeder.FloraSeries6PartMediumKey);
         if (schedule is null)
@@ -55,11 +55,11 @@ public static class DevDataSeeder
                 FinalPh = finalPh,
                 FinalEc = finalEc,
                 CompletedAt = at.AddMinutes(25),
-                Doses = growWeek.Nutrients
+                Doses = growWeek.Products
                     .OrderBy(n => n.MixOrder)
-                    .Select((n, i) => new RefreshDose
+                    .Select((n, i) => new EntryDose
                     {
-                        NutrientId = n.NutrientId,
+                        ProductId = n.ProductId,
                         MlPerLiter = n.MlPerLiter,
                         MixOrder = n.MixOrder,
                         AddedAt = at.AddMinutes(2 + 3 * i),
@@ -72,11 +72,11 @@ public static class DevDataSeeder
         Refresh(2, 6.6m, 0.9m, 5.9m, 1.2m);
         Refresh(3, 6.4m, 1.1m, 6.0m, 1.6m);
 
-        grow.Log.Add(new MeasurementEntry { OccurredAt = At(3, 18), Ph = 6.2m, Ec = 0.6m });
+        grow.Log.Add(new WaterCheckEntry { OccurredAt = At(3, 18), Ph = 6.2m, Ec = 0.6m });
         grow.Log.Add(new NoteEntry { OccurredAt = At(9, 19), Notes = "Roots showing through the net pots." });
-        grow.Log.Add(new MeasurementEntry { OccurredAt = At(10, 18), Ph = 6.5m, Ec = 1.1m, PhAfter = 6.0m, Notes = "pH down, 2 ml" });
+        grow.Log.Add(new WaterCheckEntry { OccurredAt = At(10, 18), Ph = 6.5m, Ec = 1.1m, PhAfter = 6.0m, Notes = "pH down, 2 ml" });
         grow.Log.Add(new NoteEntry { OccurredAt = At(16, 20), Notes = "Topped the plants; growth is fast." });
-        grow.Log.Add(new MeasurementEntry { OccurredAt = At(18, 8, 30), Ph = 6.3m, Ec = 1.5m });
+        grow.Log.Add(new WaterCheckEntry { OccurredAt = At(18, 8, 30), Ph = 6.3m, Ec = 1.5m });
 
         db.Grows.Add(grow);
         await db.SaveChangesAsync();

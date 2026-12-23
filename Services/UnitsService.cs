@@ -1,8 +1,8 @@
-using grow_log.Data;
-using grow_log.Domain;
+using growlog.Data;
+using growlog.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace grow_log.Services;
+namespace growlog.Services;
 
 public enum UnitKind
 {

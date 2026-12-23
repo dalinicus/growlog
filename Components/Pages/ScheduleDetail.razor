@@ -55,7 +55,7 @@ else
 
     @foreach (var w in schedule.Weeks)
     {
-        <WeekCard Week="w" Doses="w.Nutrients">
+        <WeekCard Week="w" Doses="w.Products">
             <Actions>
                 @if (!schedule.IsBuiltIn)
                 {
@@ -89,8 +89,8 @@ else
         schedule = await db.Schedules
             .AsNoTracking()
             .Include(s => s.Weeks.OrderBy(w => w.WeekNumber))
-                .ThenInclude(w => w.Nutrients)
-                    .ThenInclude(n => n.Nutrient)
+                .ThenInclude(w => w.Products)
+                    .ThenInclude(n => n.Product)
             .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == Id);
 
@@ -114,7 +114,7 @@ else
         var source = await db.Schedules
             .AsNoTracking()
             .Include(s => s.Weeks)
-                .ThenInclude(w => w.Nutrients)
+                .ThenInclude(w => w.Products)
             .AsSplitQuery()
             .FirstAsync(s => s.Id == Id);
 
@@ -133,8 +133,8 @@ else
                 PhTarget = w.PhTarget,
                 EcTarget = w.EcTarget,
                 Notes = w.Notes,
-                Nutrients = w.Nutrients
-                    .Select(n => new ScheduleWeekNutrient { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                Products = w.Products
+                    .Select(n => new ScheduleWeekProduct { ProductId = n.ProductId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
                     .ToList(),
             }).ToList(),
         };
@@ -153,7 +153,7 @@ else
 
         await using var db = await DbFactory.CreateDbContextAsync();
         var last = await db.ScheduleWeeks
-            .Include(w => w.Nutrients)
+            .Include(w => w.Products)
             .Where(w => w.ScheduleId == Id)
             .OrderByDescending(w => w.WeekNumber)
             .FirstOrDefaultAsync();
@@ -170,8 +170,8 @@ else
             TempTargetC = last?.TempTargetC,
             PhTarget = last?.PhTarget,
             EcTarget = last?.EcTarget,
-            Nutrients = last?.Nutrients
-                .Select(n => new ScheduleWeekNutrient { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+            Products = last?.Products
+                .Select(n => new ScheduleWeekProduct { ProductId = n.ProductId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
                 .ToList() ?? [],
         });
         await db.SaveChangesAsync();

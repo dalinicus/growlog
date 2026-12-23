@@ -62,28 +62,28 @@ else
             </div>
         </div>
 
-        <h4>Nutrients</h4>
+        <h4>Products</h4>
         <p class="small text-muted">Listed in the order they are added to the reservoir.</p>
 
         <table class="table table-sm w-auto">
             <thead>
                 <tr>
                     <th>#</th>
-                    <th>Nutrient</th>
+                    <th>Product</th>
                     <th>@Units.DoseUnit</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var dose in week.Nutrients)
+                @foreach (var dose in week.Products)
                 {
                     <tr>
-                        <td class="align-middle">@(week.Nutrients.IndexOf(dose) + 1)</td>
+                        <td class="align-middle">@(week.Products.IndexOf(dose) + 1)</td>
                         <td>
-                            <InputSelect class="form-select" @bind-Value="dose.NutrientId">
-                                @foreach (var n in nutrients)
+                            <InputSelect class="form-select" @bind-Value="dose.ProductId">
+                                @foreach (var p in products)
                                 {
-                                    <option value="@n.Id">@n.Name</option>
+                                    <option value="@p.Id">@p.Name</option>
                                 }
                             </InputSelect>
                         </td>
@@ -97,7 +97,7 @@ else
                 }
             </tbody>
         </table>
-        <button type="button" class="btn btn-sm btn-secondary mb-4" @onclick="AddDose">Add nutrient</button>
+        <button type="button" class="btn btn-sm btn-secondary mb-4" @onclick="AddDose">Add product</button>
 
         <div>
             <button type="submit" class="btn btn-primary">Save</button>
@@ -115,7 +115,7 @@ else
 
     private GrowLogDbContext? db;
     private ScheduleWeek? week;
-    private List<Nutrient> nutrients = [];
+    private List<Product> products = [];
     private bool loaded;
 
     protected override async Task OnParametersSetAsync()
@@ -128,9 +128,9 @@ else
         db = await DbFactory.CreateDbContextAsync();
         week = await db.ScheduleWeeks
             .Include(w => w.Schedule)
-            .Include(w => w.Nutrients.OrderBy(n => n.MixOrder))
+            .Include(w => w.Products.OrderBy(n => n.MixOrder))
             .FirstOrDefaultAsync(w => w.Id == WeekId && w.ScheduleId == ScheduleId);
-        nutrients = await db.Nutrients
+        products = await db.Products
             .AsNoTracking()
             .OrderByDescending(n => n.BuiltInKey != null)
             .ThenBy(n => n.Name)
@@ -140,13 +140,13 @@ else
 
     private void AddDose()
     {
-        var unused = nutrients.FirstOrDefault(n => week!.Nutrients.All(d => d.NutrientId != n.Id)) ?? nutrients[0];
-        week!.Nutrients.Add(new ScheduleWeekNutrient { NutrientId = unused.Id, MlPerLiter = 1 });
+        var unused = products.FirstOrDefault(p => week!.Products.All(d => d.ProductId != p.Id)) ?? products[0];
+        week!.Products.Add(new ScheduleWeekProduct { ProductId = unused.Id, MlPerLiter = 1 });
     }
 
-    private void Move(ScheduleWeekNutrient dose, int delta)
+    private void Move(ScheduleWeekProduct dose, int delta)
     {
-        var list = week!.Nutrients;
+        var list = week!.Products;
         var from = list.IndexOf(dose);
         var to = from + delta;
         if (to < 0 || to >= list.Count)
@@ -157,9 +157,9 @@ else
         (list[from], list[to]) = (list[to], list[from]);
     }
 
-    private void RemoveDose(ScheduleWeekNutrient dose)
+    private void RemoveDose(ScheduleWeekProduct dose)
     {
-        week!.Nutrients.Remove(dose);
+        week!.Products.Remove(dose);
         if (dose.Id != 0)
         {
             db!.Remove(dose);
@@ -168,9 +168,9 @@ else
 
     private async Task SaveAsync()
     {
-        for (var i = 0; i < week!.Nutrients.Count; i++)
+        for (var i = 0; i < week!.Products.Count; i++)
         {
-            week.Nutrients[i].MixOrder = i + 1;
+            week.Products[i].MixOrder = i + 1;
         }
 
         await db!.SaveChangesAsync();

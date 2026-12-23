@@ -56,9 +56,13 @@ else
                                 {
                                     <span class="badge rounded-pill text-bg-primary">New</span>
                                 }
-                                @if (entry is MeasurementEntry { WasAdjusted: true })
+                                @if (entry is WaterCheckEntry { WasAdjusted: true })
                                 {
                                     <span class="badge rounded-pill text-bg-warning">Adjusted</span>
+                                }
+                                @if (entry is WaterRefreshEntry { CompletedAt: not null } refreshed)
+                                {
+                                    <span class="badge rounded-pill text-bg-light border">@WeekLabel(refreshed)</span>
                                 }
                             </div>
                             <div class="entry-time">
@@ -104,20 +108,23 @@ else
                         </div>
                     </div>
 
-                    @if (entry is MeasurementEntry m)
+                    @if (entry is WaterCheckEntry m)
                     {
                         @if (isEditing)
                         {
-                            <MeasurementEditor Entry="m" Handle="HandleFor(entry)" Target="TargetWeek(entry)" OnSave="SaveAsync" />
+                            <WaterCheckEditor Entry="m" Handle="HandleFor(entry)" Target="TargetWeek(entry)" OnToggleDose="OnToggleDose" OnSave="SaveAsync" />
                         }
                         else
                         {
                             <ReadingStats Ph="m.Ph" Ec="m.Ec" PhAfter="m.PhAfter" EcAfter="m.EcAfter" EcTarget="TargetWeek(entry)?.EcTarget" />
+                            <div class="small">
+                                <DosePills Doses="m.Doses" ReservoirLiters="m.ReservoirLiters" />
+                            </div>
                         }
                     }
                     else if (entry is WaterRefreshEntry r)
                     {
-                        <RefreshEntryView Entry="r" Editing="isEditing" Handle="HandleFor(entry)" Target="TargetWeek(entry)" ShowPrevious="@(r.Id != FirstRefreshId || r.PreviousPh is not null || r.PreviousEc is not null)"
+                        <RefreshEntryView Entry="r" Editing="isEditing" Handle="HandleFor(entry)" Target="TargetWeek(entry)" Weeks="Weeks" ShowPrevious="@(r.Id != FirstRefreshId || r.PreviousPh is not null || r.PreviousEc is not null)"
                                           OnToggleDose="OnToggleDose" OnSave="SaveAsync" />
                     }
                     else if (entry is NoteEntry note && isEditing)
@@ -163,7 +170,7 @@ else
     public EventCallback OnAddRefresh { get; set; }
 
     [Parameter]
-    public EventCallback OnAddMeasurement { get; set; }
+    public EventCallback OnAddCheck { get; set; }
 
     [Parameter]
     public EventCallback OnAddNote { get; set; }
@@ -171,21 +178,17 @@ else
     [Parameter]
     public EventCallback OnAddPhoto { get; set; }
 
-    // A refresh copies a week's doses, so it needs at least one week.
-    [Parameter]
-    public bool CanRefresh { get; set; } = true;
-
     // The gray "..." node at the head of the line, where new entries start.
     private RenderFragment AddNode => @<li class="entry entry-add" style="--dot: #8a94a6">
         <span class="entry-badge dots" aria-hidden="true"><span></span><span></span><span></span></span>
 
         <div class="add-tray">
             <span class="add-label">Add to log</span>
-            <button type="button" class="add-chip" style="--chip: #0d6efd" disabled="@(!CanRefresh)" @onclick="OnAddRefresh">
+            <button type="button" class="add-chip" style="--chip: #0d6efd" @onclick="OnAddRefresh">
                 <Icon Name="IconName.Drop" Size="16" /> Refresh water
             </button>
-            <button type="button" class="add-chip" style="--chip: #12b886" @onclick="OnAddMeasurement">
-                <Icon Name="IconName.Pulse" Size="16" /> Measurement
+            <button type="button" class="add-chip" style="--chip: #12b886" @onclick="OnAddCheck">
+                <Icon Name="IconName.Pulse" Size="16" /> Water check
             </button>
             <button type="button" class="add-chip" style="--chip: #9061f9" @onclick="OnAddNote">
                 <Icon Name="IconName.Pencil" Size="16" /> Note
@@ -197,7 +200,7 @@ else
     </li>;
 
     [Parameter]
-    public EventCallback<RefreshDose> OnToggleDose { get; set; }
+    public EventCallback<EntryDose> OnToggleDose { get; set; }
 
     // Fires after an entry is edited in place; the parent persists it.
     [Parameter]
@@ -372,10 +375,13 @@ else
         await OnDelete.InvokeAsync(entry);
     }
 
+    private string WeekLabel(WaterRefreshEntry refresh) =>
+        Weeks.FirstOrDefault(w => w.Id == refresh.GrowWeekId) is { } week ? $"Week {week.WeekNumber}" : "Custom";
+
     private static string Title(LogEntry entry) => entry switch
     {
         WaterRefreshEntry => "Water refreshed",
-        MeasurementEntry => "Measurement",
+        WaterCheckEntry => "Water check",
         PhotoEntry => "Photo",
         _ => "Note",
     };
@@ -383,7 +389,7 @@ else
     private static string DotColor(LogEntry entry) => entry switch
     {
         WaterRefreshEntry => "#0d6efd",
-        MeasurementEntry => "#12b886",
+        WaterCheckEntry => "#12b886",
         PhotoEntry => "#f76707",
         _ => "#9061f9",
     };
@@ -391,7 +397,7 @@ else
     private static IconName TypeIcon(LogEntry entry) => entry switch
     {
         WaterRefreshEntry => IconName.Drop,
-        MeasurementEntry => IconName.Pulse,
+        WaterCheckEntry => IconName.Pulse,
         PhotoEntry => IconName.Camera,
         _ => IconName.Pencil,
     };

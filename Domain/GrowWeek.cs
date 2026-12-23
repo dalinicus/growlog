@@ -1,4 +1,4 @@
-namespace grow_log.Domain;
+namespace growlog.Domain;
 
 // A grow's own copy of a schedule week; edits here never touch the schedule.
 public class GrowWeek : PlannedWeek
@@ -11,7 +11,7 @@ public class GrowWeek : PlannedWeek
     public int? SourceScheduleWeekId { get; set; }
     public ScheduleWeek? SourceScheduleWeek { get; set; }
 
-    public List<GrowWeekNutrient> Nutrients { get; set; } = [];
+    public List<GrowWeekProduct> Products { get; set; } = [];
 
     public static GrowWeek FromScheduleWeek(ScheduleWeek source)
     {
@@ -19,9 +19,9 @@ public class GrowWeek : PlannedWeek
         {
             WeekNumber = source.WeekNumber,
             SourceScheduleWeekId = source.Id,
-            Nutrients = source.Nutrients
+            Products = source.Products
                 .OrderBy(n => n.MixOrder)
-                .Select(n => new GrowWeekNutrient { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .Select(n => new GrowWeekProduct { ProductId = n.ProductId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
                 .ToList(),
         };
         week.CopyPlanFrom(source);
@@ -29,7 +29,7 @@ public class GrowWeek : PlannedWeek
     }
 }
 
-public class GrowWeekNutrient : PlannedDose
+public class GrowWeekProduct : PlannedDose
 {
     public int Id { get; set; }
     public int GrowWeekId { get; set; }

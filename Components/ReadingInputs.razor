@@ -5,8 +5,14 @@
     <label class="reading reading-ph">
         <span class="reading-label">pH</span>
         <span class="reading-row">
-            <input type="text" inputmode="decimal" autocomplete="off" class="reading-input" placeholder="0.0" aria-label="pH"
+            <input type="text" inputmode="decimal" autocomplete="off" class="reading-input" placeholder="0.0" aria-label="@(ShowAfter ? "pH before" : "pH")"
                    value="@phText" @oninput="OnPhInput" />
+            @if (ShowAfter)
+            {
+                <span class="reading-chevron" role="img" aria-label="to"></span>
+                <input type="text" inputmode="decimal" autocomplete="off" class="reading-input" placeholder="0.0" aria-label="pH after"
+                       value="@phAfterText" @oninput="OnPhAfterInput" />
+            }
         </span>
         <span class="ph-scale" style="--pos: @PhPercent%">
             <span class="ph-track"></span>
@@ -14,7 +20,11 @@
             {
                 <span class="target-tick" style="--at: @PhPos(phTarget)%"></span>
             }
-            @if (Ph is not null)
+            @if (ShowAfter && Ph is { } phBefore && PhAfter is not null)
+            {
+                <span class="ph-marker ph-marker-before" style="--pos: @PhPos(phBefore)%"></span>
+            }
+            @if (PhNow is not null)
             {
                 <span class="ph-marker"></span>
             }
@@ -34,11 +44,24 @@
     <label class="reading reading-ec">
         <span class="reading-label">@Units.ConductivityName</span>
         <span class="reading-row">
-            <UnitInput Kind="UnitKind.Conductivity" Live="true" Value="Ec" ValueChanged="EcChanged" class="reading-input" placeholder="0" aria-label="@Units.ConductivityName" />
+            <UnitInput Kind="UnitKind.Conductivity" Live="true" Value="Ec" ValueChanged="EcChanged" class="reading-input" placeholder="0" aria-label="@(ShowAfter ? Units.ConductivityName + " before" : Units.ConductivityName)" />
+            @if (ShowAfter)
+            {
+                <span class="reading-chevron" role="img" aria-label="to"></span>
+                <UnitInput Kind="UnitKind.Conductivity" Live="true" Value="EcAfter" ValueChanged="EcAfterChanged" class="reading-input" placeholder="0" aria-label="@(Units.ConductivityName + " after")" />
+            }
             <span class="reading-unit">@Units.ConductivityLabel</span>
         </span>
         <span class="ec-bar" style="--pos: @EcPercent%">
-            <span class="ec-fill"></span>
+            @if (ShowAfter && Ec is { } ecFrom && EcAfter is { } ecTo)
+            {
+                <span class="ec-fill ec-fill-split" style="--pos: @Percent(Math.Min(ecFrom, ecTo), EcBarMax)%"></span>
+                <span class="ec-delta @(ecTo >= ecFrom ? "ec-up" : "ec-down")" style="left: @Percent(Math.Min(ecFrom, ecTo), EcBarMax)%; width: @Percent(Math.Abs(ecTo - ecFrom), EcBarMax)%"></span>
+            }
+            else
+            {
+                <span class="ec-fill"></span>
+            }
             @if (ShowTarget && EcTarget is { } ecTarget)
             {
                 <span class="target-tick" style="--at: @Percent(ecTarget, EcBarMax)%"></span>
@@ -74,6 +97,22 @@
     [Parameter]
     public EventCallback<decimal?> EcChanged { get; set; }
 
+    // Adds a second input per reading for the value after adjusting; Ph and Ec are then the "before" values.
+    [Parameter]
+    public bool ShowAfter { get; set; }
+
+    [Parameter]
+    public decimal? PhAfter { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> PhAfterChanged { get; set; }
+
+    [Parameter]
+    public decimal? EcAfter { get; set; }
+
+    [Parameter]
+    public EventCallback<decimal?> EcAfterChanged { get; set; }
+
     // The week's targets, marked on the strip and bar. Canonical mS/cm for EC.
     [Parameter]
     public decimal? PhTarget { get; set; }
@@ -85,11 +124,15 @@
     [Parameter]
     public bool ShowTarget { get; set; } = true;
 
-    private string PhPercent => PhPos(Ph ?? PhMin);
+    private decimal? PhNow => ShowAfter ? PhAfter ?? Ph : Ph;
+
+    private decimal? EcNow => ShowAfter ? EcAfter ?? Ec : Ec;
+
+    private string PhPercent => PhPos(PhNow ?? PhMin);
 
     private static string PhPos(decimal ph) => Percent(ph - PhMin, PhMax - PhMin);
 
-    private string EcPercent => Percent(Ec ?? 0, EcBarMax);
+    private string EcPercent => Percent(EcNow ?? 0, EcBarMax);
 
     private static string Percent(decimal value, decimal max) =>
         (Math.Clamp(value / max, 0, 1) * 100).ToString("0.#", CultureInfo.InvariantCulture);
@@ -103,9 +146,20 @@
         return PhChanged.InvokeAsync(ph);
     }
 
+    private Task OnPhAfterInput(ChangeEventArgs e)
+    {
+        phAfterText = e.Value?.ToString() ?? "";
+        decimal? ph = decimal.TryParse(phAfterText, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+
+        phAfterTextValue = ph;
+        return PhAfterChanged.InvokeAsync(ph);
+    }
+
     // The text is kept separately so typing "6." isn't rewritten as "6" mid-edit.
     private string phText = "";
     private decimal? phTextValue;
+    private string phAfterText = "";
+    private decimal? phAfterTextValue;
     private bool initialized;
 
     protected override void OnParametersSet()
@@ -114,7 +168,14 @@
         {
             phText = Ph?.ToString(CultureInfo.InvariantCulture) ?? "";
             phTextValue = Ph;
-            initialized = true;
         }
+
+        if (!initialized || PhAfter != phAfterTextValue)
+        {
+            phAfterText = PhAfter?.ToString(CultureInfo.InvariantCulture) ?? "";
+            phAfterTextValue = PhAfter;
+        }
+
+        initialized = true;
     }
 }

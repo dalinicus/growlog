@@ -16,19 +16,33 @@
     width: 3rem;
 }
 
-.nutrient-grid {
-    margin-top: 1.25rem;
+.add-form .category-select {
+    flex: none;
+    width: auto;
+}
+
+.category-heading {
+    margin: 1.5rem 0 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--bs-secondary-color);
+}
+
+.product-grid {
+    margin-top: 0.6rem;
     grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
 }
 
-.nutrient-card {
+.product-card {
     display: flex;
     align-items: center;
     gap: 0.9rem;
     padding: 0.8rem 1rem;
 }
 
-.nutrient-pill {
+.product-pill {
     flex: none;
     width: 9.5rem;
     padding: 0.15rem 0.9rem;
@@ -44,7 +58,7 @@
     white-space: nowrap;
 }
 
-.nutrient-info {
+.product-info {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -52,7 +66,7 @@
     line-height: 1.25;
 }
 
-.nutrient-info small {
+.product-info small {
     overflow: hidden;
     color: var(--bs-secondary-color);
     text-overflow: ellipsis;

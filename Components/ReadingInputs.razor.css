@@ -149,3 +149,42 @@
     background: linear-gradient(90deg, #74c0fc, #4c6ef5);
     transition: width 0.25s ease;
 }
+
+.ec-fill-split {
+    border-radius: 999px 0 0 999px;
+}
+
+/* The change between readings: striped blue when EC went up, gray when it came down. */
+.ec-delta {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 0 999px 999px 0;
+}
+
+.ec-up {
+    background: repeating-linear-gradient(135deg, #4c6ef5 0 4px, #a5b4fc 4px 8px);
+}
+
+.ec-down {
+    background: repeating-linear-gradient(135deg, #adb5bd 0 4px, #dee2e6 4px 8px);
+}
+
+/* The reading before an adjustment, as a hollow dot. */
+.ph-marker-before {
+    width: 0.8rem;
+    height: 0.8rem;
+    border-color: color-mix(in srgb, var(--bs-emphasis-color) 60%, transparent);
+    background: transparent;
+    box-shadow: none;
+}
+
+.reading-chevron {
+    flex: none;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin: 0 0.35rem 0.15rem 0;
+    border-top: 2px solid var(--bs-tertiary-color);
+    border-right: 2px solid var(--bs-tertiary-color);
+    transform: rotate(45deg);
+}

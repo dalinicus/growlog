@@ -1,4 +1,4 @@
-namespace grow_log.Domain;
+namespace growlog.Domain;
 
 public class Schedule
 {
@@ -18,10 +18,10 @@ public class ScheduleWeek : PlannedWeek
     public int Id { get; set; }
     public int ScheduleId { get; set; }
     public Schedule? Schedule { get; set; }
-    public List<ScheduleWeekNutrient> Nutrients { get; set; } = [];
+    public List<ScheduleWeekProduct> Products { get; set; } = [];
 }
 
-public class ScheduleWeekNutrient : PlannedDose
+public class ScheduleWeekProduct : PlannedDose
 {
     public int Id { get; set; }
     public int ScheduleWeekId { get; set; }

@@ -72,9 +72,9 @@ else
         <h4>Log</h4>
 
         <LogTimeline Entries="Timeline" Weeks="grow.Weeks" GrowStart="grow.StartDate" OnDelete="DeleteEntryAsync" OnToggleDose="ToggleDoseAsync"
-                     OnSave="SaveEntryAsync" NewEntryId="draft?.Id" CanRefresh="@(grow.Weeks.Count > 0)"
+                     OnSave="SaveEntryAsync" NewEntryId="draft?.Id"
                      OnAddRefresh="StartRefresh"
-                     OnAddMeasurement="() => draft = new MeasurementEntry { GrowId = grow.Id }"
+                     OnAddCheck="() => draft = new WaterCheckEntry { GrowId = grow.Id, ReservoirLiters = grow.ReservoirLiters }"
                      OnAddNote="() => draft = new NoteEntry { GrowId = grow.Id }"
                      OnAddPhoto="() => draft = new PhotoEntry { GrowId = grow.Id }" />
     </section>
@@ -122,22 +122,45 @@ else
         return grow.Weeks[Math.Clamp(elapsedWeeks, 0, grow.Weeks.Count - 1)];
     }
 
-    // Copies the current week's nutrient schedule into a new refresh draft.
+    // The week after the latest refresh that used a schedule week (custom ones are skipped), or the current week if none did.
+    private GrowWeek? NextRefreshWeek()
+    {
+        if (grow is not { Weeks.Count: > 0 })
+        {
+            return null;
+        }
+
+        var lastUsed = log.OfType<WaterRefreshEntry>()
+            .Where(e => e.GrowWeekId is not null)
+            .Select(e => grow.Weeks.FirstOrDefault(w => w.Id == e.GrowWeekId))
+            .FirstOrDefault(w => w is not null);
+
+        if (lastUsed is null)
+        {
+            return CurrentWeekByDate();
+        }
+
+        return grow.Weeks.OrderBy(w => w.WeekNumber).FirstOrDefault(w => w.WeekNumber > lastUsed.WeekNumber) ?? lastUsed;
+    }
+
+    // Copies the next week's product schedule into a new refresh draft; without weeks it starts custom.
     private void StartRefresh()
     {
-        if (grow is null || CurrentWeekByDate() is not { } week)
+        if (grow is null)
         {
             return;
         }
 
+        var week = NextRefreshWeek();
+
         draft = new WaterRefreshEntry
         {
             GrowId = grow.Id,
-            GrowWeekId = week.Id,
+            GrowWeekId = week?.Id,
             ReservoirLiters = grow.ReservoirLiters,
-            Doses = week.Nutrients
+            Doses = (week?.Products ?? [])
                 .OrderBy(n => n.MixOrder)
-                .Select(n => new RefreshDose { NutrientId = n.NutrientId, Nutrient = n.Nutrient, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .Select(n => new EntryDose { ProductId = n.ProductId, Product = n.Product, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
                 .ToList(),
         };
     }
@@ -177,16 +200,16 @@ else
             .AsNoTracking()
             .Include(g => g.Schedule)
             .Include(g => g.Weeks.OrderBy(w => w.WeekNumber))
-                .ThenInclude(w => w.Nutrients)
-                    .ThenInclude(n => n.Nutrient)
+                .ThenInclude(w => w.Products)
+                    .ThenInclude(n => n.Product)
             .AsSplitQuery()
             .FirstOrDefaultAsync(g => g.Id == Id);
 
         log = await db.LogEntries
             .AsNoTracking()
             .Where(e => e.GrowId == Id)
-            .Include(e => ((WaterRefreshEntry)e).Doses)
-                .ThenInclude(d => d.Nutrient)
+            .Include(e => e.Doses)
+                .ThenInclude(d => d.Product)
             .Include(e => ((PhotoEntry)e).Photos)
             .OrderByDescending(e => e.OccurredAt)
             .ToListAsync();
@@ -195,7 +218,7 @@ else
         loaded = true;
     }
 
-    private async Task ToggleDoseAsync(RefreshDose dose)
+    private async Task ToggleDoseAsync(EntryDose dose)
     {
         DateTimeOffset? addedAt = dose.AddedAt is null ? DateTimeOffset.UtcNow : null;
 
@@ -203,7 +226,7 @@ else
         if (dose.Id != 0)
         {
             await using var db = await DbFactory.CreateDbContextAsync();
-            await db.Set<RefreshDose>().Where(d => d.Id == dose.Id)
+            await db.Set<EntryDose>().Where(d => d.Id == dose.Id)
                 .ExecuteUpdateAsync(d => d.SetProperty(x => x.AddedAt, addedAt));
         }
 
@@ -216,11 +239,8 @@ else
 
         if (ReferenceEquals(entry, draft))
         {
-            // Nutrients are existing rows; save only the foreign keys.
-            if (entry is WaterRefreshEntry refresh)
-            {
-                refresh.Doses.ForEach(d => d.Nutrient = null);
-            }
+            // Products are existing rows; save only the foreign keys.
+            entry.Doses.ForEach(d => d.Product = null);
 
             db.LogEntries.Add(entry);
             await db.SaveChangesAsync();
@@ -246,13 +266,14 @@ else
                 t.FinalPh = r.FinalPh;
                 t.FinalEc = r.FinalEc;
                 t.CompletedAt = r.CompletedAt;
+                await SyncDosesAsync(db, t.Id, r.Doses);
                 break;
-            case MeasurementEntry t when entry is MeasurementEntry m:
-                t.Ph = m.Ph;
-                t.Ec = m.Ec;
-                t.PhAfter = m.PhAfter;
-                t.EcAfter = m.EcAfter;
-                t.Notes = m.Notes;
+            case WaterCheckEntry t when entry is WaterCheckEntry c:
+                t.Ph = c.Ph;
+                t.Ec = c.Ec;
+                t.PhAfter = c.PhAfter;
+                t.EcAfter = c.EcAfter;
+                await SyncDosesAsync(db, t.Id, c.Doses);
                 break;
             case PhotoEntry t when entry is PhotoEntry p:
             {
@@ -281,6 +302,20 @@ else
         }
 
         await LoadAsync();
+    }
+
+    private static async Task SyncDosesAsync(GrowLogDbContext db, int entryId, List<EntryDose> doses)
+    {
+        var existing = await db.Set<EntryDose>().Where(x => x.EntryId == entryId).ToListAsync();
+        var kept = doses.Where(x => x.Id != 0).Select(x => x.Id).ToHashSet();
+
+        db.RemoveRange(existing.Where(x => !kept.Contains(x.Id)));
+        db.AddRange(doses.Where(x => x.Id == 0).Select(x => new EntryDose { EntryId = entryId, ProductId = x.ProductId, MlPerLiter = x.MlPerLiter, MixOrder = x.MixOrder }));
+
+        foreach (var dose in existing.Where(x => kept.Contains(x.Id)))
+        {
+            dose.MixOrder = doses.First(x => x.Id == dose.Id).MixOrder;
+        }
     }
 
     private async Task SaveReservoirAsync()

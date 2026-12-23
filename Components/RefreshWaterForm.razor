@@ -15,7 +15,7 @@
         </select>
 
         <p class="small text-muted mt-3">
-            That week's nutrients are added to the log as a checklist@(ReservoirLiters is { } liters ? $" for {Units.Format(UnitKind.Volume, liters)} of water" : "").
+            That week's products are added to the log as a checklist@(ReservoirLiters is { } liters ? $" for {Units.Format(UnitKind.Volume, liters)} of water" : "").
         </p>
 
         <button class="btn btn-primary" @onclick="SaveAsync">Start</button>
@@ -27,7 +27,7 @@
     [Parameter, EditorRequired]
     public int GrowId { get; set; }
 
-    // Weeks must have their nutrients loaded.
+    // Weeks must have their products loaded.
     [Parameter, EditorRequired]
     public required IReadOnlyList<GrowWeek> Weeks { get; set; }
 
@@ -57,9 +57,9 @@
             GrowId = GrowId,
             GrowWeekId = week.Id,
             ReservoirLiters = ReservoirLiters,
-            Doses = week.Nutrients
+            Doses = week.Products
                 .OrderBy(n => n.MixOrder)
-                .Select(n => new RefreshDose { NutrientId = n.NutrientId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .Select(n => new EntryDose { ProductId = n.ProductId, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
                 .ToList(),
         };
 

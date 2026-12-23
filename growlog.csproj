@@ -4,8 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>grow_log</RootNamespace>
-    <Version>1.0.0</Version>
+    <RootNamespace>growlog</RootNamespace>
+    <Version>1.1.0</Version>
     <AssemblyName>$(AssemblyName.Replace(' ', '_'))</AssemblyName>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <TypeScriptSourceMap>false</TypeScriptSourceMap>

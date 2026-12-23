@@ -1,6 +1,6 @@
-using grow_log.Components;
-using grow_log.Data;
-using grow_log.Services;
+using growlog.Components;
+using growlog.Data;
+using growlog.Services;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 

@@ -1,0 +1,171 @@
+@inject UnitsService Units
+@inject IDbContextFactory<GrowLogDbContext> DbFactory
+
+@if (Doses.Count > 0)
+{
+    var ordered = Doses.OrderBy(d => d.MixOrder).ToList();
+    <ol class="list-unstyled mb-0">
+        @for (var i = 0; i < ordered.Count; i++)
+        {
+            var dose = ordered[i];
+            <DoseCard Dose="dose" Number="i + 1" ReservoirLiters="ReservoirLiters"
+                      Checkable="true" Added="dose.AddedAt is not null" OnToggle="() => OnToggle.InvokeAsync(dose)"
+                      Removable="@(Editable && dose.Id == 0)" OnRemove="() => Remove(dose)" />
+        }
+    </ol>
+}
+else if (ShowEmpty)
+{
+    <DosePills Doses="Doses" ShowEmpty="true" />
+}
+
+@if (Editable && Available.Count > 0)
+{
+    @if (adding)
+    {
+        <div class="add-dose">
+            <select class="form-select w-auto" aria-label="Product" @bind="newProductId">
+                @foreach (var group in Available.GroupBy(p => p.Category).OrderBy(g => g.Key))
+                {
+                    <optgroup label="@group.Key.PluralLabel()">
+                        @foreach (var p in group)
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+            <div class="input-group w-auto">
+                @if (UseTotal)
+                {
+                    <input type="text" inputmode="decimal" autocomplete="off" class="form-control" style="max-width: 6rem" aria-label="Amount" @bind="newMl" />
+                }
+                else
+                {
+                    <UnitInput Kind="UnitKind.Dose" Live="true" @bind-Value="newMlPerLiter" aria-label="Amount" style="max-width: 6rem" />
+                }
+
+                @if (ReservoirLiters is > 0)
+                {
+                    <select class="form-select" style="max-width: 6.5rem" aria-label="Amount unit" @bind="AmountUnit">
+                        <option value="total">ml</option>
+                        <option value="volume">@Units.DoseUnit</option>
+                    </select>
+                }
+                else
+                {
+                    <span class="input-group-text">@Units.DoseUnit</span>
+                }
+            </div>
+            <button type="button" class="dose-btn confirm" title="Add to list" aria-label="Add to list" disabled="@(AmountMlPerLiter is not > 0)" @onclick="Add">
+                <Icon Name="IconName.Check" />
+            </button>
+            <button type="button" class="dose-btn" title="Cancel" aria-label="Cancel" @onclick="() => adding = false">
+                <Icon Name="IconName.X" />
+            </button>
+        </div>
+    }
+    else
+    {
+        <button type="button" class="add-chip" @onclick="StartAdding">
+            <Icon Name="IconName.Plus" Size="16" /> Add product
+        </button>
+    }
+}
+
+@code {
+    // Added to and removed from directly.
+    [Parameter, EditorRequired]
+    public required List<EntryDose> Doses { get; set; }
+
+    [Parameter]
+    public decimal? ReservoirLiters { get; set; }
+
+    // Allows adding and removing products.
+    [Parameter]
+    public bool Editable { get; set; }
+
+    // Shows a "No products" pill when there are none.
+    [Parameter]
+    public bool ShowEmpty { get; set; }
+
+    [Parameter]
+    public EventCallback<EntryDose> OnToggle { get; set; }
+
+    private List<Product>? products;
+    private List<EntryDose>? current;
+    private int newProductId;
+    private decimal? newMlPerLiter;
+    private decimal? newMl;
+    private bool totalMode = true;
+    private bool adding;
+
+    private string AmountUnit
+    {
+        get => totalMode ? "total" : "volume";
+        set => totalMode = value == "total";
+    }
+
+    // Total ml needs a reservoir size; otherwise the amount is per volume.
+    private bool UseTotal => totalMode && ReservoirLiters is > 0;
+
+    private decimal? AmountMlPerLiter => UseTotal ? Math.Round((newMl ?? 0) / ReservoirLiters!.Value, 6) : newMlPerLiter;
+
+    // Category order, then name, matching the picker's groups.
+    private List<Product> Available => (products ?? [])
+        .Where(p => Doses.All(d => d.ProductId != p.Id))
+        .OrderBy(p => p.Category)
+        .ThenBy(p => p.Name)
+        .ToList();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Editable && products is null)
+        {
+            await using var db = await DbFactory.CreateDbContextAsync();
+            products = await db.Products.AsNoTracking().ToListAsync();
+        }
+
+        if (!ReferenceEquals(current, Doses))
+        {
+            current = Doses;
+            adding = false;
+            ResetNewProduct();
+        }
+    }
+
+    private void ResetNewProduct() => newProductId = Available.FirstOrDefault()?.Id ?? 0;
+
+    private void StartAdding()
+    {
+        ResetNewProduct();
+        newMlPerLiter = null;
+        newMl = null;
+        adding = true;
+    }
+
+    private void Add()
+    {
+        if (products?.FirstOrDefault(p => p.Id == newProductId) is not { } product || AmountMlPerLiter is not > 0)
+        {
+            return;
+        }
+
+        Doses.Add(new EntryDose { ProductId = product.Id, Product = product, MlPerLiter = AmountMlPerLiter.Value, MixOrder = Doses.Count + 1 });
+        adding = false;
+        ResetNewProduct();
+    }
+
+    private void Remove(EntryDose dose)
+    {
+        Doses.Remove(dose);
+
+        var order = 1;
+        foreach (var d in Doses.OrderBy(d => d.MixOrder))
+        {
+            d.MixOrder = order++;
+        }
+
+        ResetNewProduct();
+    }
+}

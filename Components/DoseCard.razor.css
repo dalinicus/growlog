@@ -68,6 +68,10 @@
     margin: 0;
 }
 
+.dose-remove {
+    flex: none;
+}
+
 .dose-added {
     opacity: 0.55;
 }

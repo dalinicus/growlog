@@ -1,8 +1,8 @@
-using grow_log.Domain;
+using growlog.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace grow_log.Data;
+namespace growlog.Data;
 
 public class UtcDateTimeOffsetConverter() : ValueConverter<DateTimeOffset, DateTimeOffset>(v => v.ToUniversalTime(), v => v);
 
@@ -11,7 +11,7 @@ public class GrowLogDbContext(DbContextOptions<GrowLogDbContext> options) : DbCo
     public DbSet<Grow> Grows => Set<Grow>();
     public DbSet<GrowWeek> GrowWeeks => Set<GrowWeek>();
     public DbSet<LogEntry> LogEntries => Set<LogEntry>();
-    public DbSet<Nutrient> Nutrients => Set<Nutrient>();
+    public DbSet<Product> Products => Set<Product>();
     public DbSet<UserPreferences> UserPreferences => Set<UserPreferences>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<ScheduleWeek> ScheduleWeeks => Set<ScheduleWeek>();
@@ -40,10 +40,11 @@ public class GrowLogDbContext(DbContextOptions<GrowLogDbContext> options) : DbCo
             e.Property(p => p.Theme).HasConversion<string>().HasMaxLength(20);
         });
 
-        modelBuilder.Entity<Nutrient>(e =>
+        modelBuilder.Entity<Product>(e =>
         {
             e.Property(n => n.Name).HasMaxLength(200);
             e.Property(n => n.Brand).HasMaxLength(200);
+            e.Property(n => n.Category).HasConversion<string>().HasMaxLength(20);
             e.Property(n => n.Color).HasMaxLength(7);
             e.Property(n => n.Hint).HasMaxLength(200);
             e.Property(n => n.BuiltInKey).HasMaxLength(100);
@@ -63,10 +64,10 @@ public class GrowLogDbContext(DbContextOptions<GrowLogDbContext> options) : DbCo
             e.HasIndex(w => new { w.ScheduleId, w.WeekNumber });
         });
 
-        modelBuilder.Entity<ScheduleWeekNutrient>(e =>
+        modelBuilder.Entity<ScheduleWeekProduct>(e =>
         {
-            e.HasOne(n => n.ScheduleWeek).WithMany(w => w.Nutrients).HasForeignKey(n => n.ScheduleWeekId);
-            e.HasOne(n => n.Nutrient).WithMany().HasForeignKey(n => n.NutrientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.ScheduleWeek).WithMany(w => w.Products).HasForeignKey(n => n.ScheduleWeekId);
+            e.HasOne(n => n.Product).WithMany().HasForeignKey(n => n.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<GrowWeek>(e =>
@@ -86,7 +87,7 @@ public class GrowLogDbContext(DbContextOptions<GrowLogDbContext> options) : DbCo
             e.HasOne(x => x.Grow).WithMany(g => g.Log).HasForeignKey(x => x.GrowId);
         });
 
-        modelBuilder.Entity<MeasurementEntry>().ToTable("MeasurementEntries");
+        modelBuilder.Entity<WaterCheckEntry>().ToTable("WaterCheckEntries");
         modelBuilder.Entity<NoteEntry>().ToTable("NoteEntries");
         modelBuilder.Entity<PhotoEntry>().ToTable("PhotoEntries");
 
@@ -102,16 +103,17 @@ public class GrowLogDbContext(DbContextOptions<GrowLogDbContext> options) : DbCo
             e.HasOne(x => x.GrowWeek).WithMany().HasForeignKey(x => x.GrowWeekId).OnDelete(DeleteBehavior.SetNull);
         });
 
-        modelBuilder.Entity<RefreshDose>(e =>
+        modelBuilder.Entity<EntryDose>(e =>
         {
-            e.HasOne(d => d.Entry).WithMany(r => r.Doses).HasForeignKey(d => d.WaterRefreshEntryId);
-            e.HasOne(d => d.Nutrient).WithMany().HasForeignKey(d => d.NutrientId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable("EntryDoses");
+            e.HasOne(d => d.Entry).WithMany(r => r.Doses).HasForeignKey(d => d.EntryId);
+            e.HasOne(d => d.Product).WithMany().HasForeignKey(d => d.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<GrowWeekNutrient>(e =>
+        modelBuilder.Entity<GrowWeekProduct>(e =>
         {
-            e.HasOne(n => n.GrowWeek).WithMany(w => w.Nutrients).HasForeignKey(n => n.GrowWeekId);
-            e.HasOne(n => n.Nutrient).WithMany().HasForeignKey(n => n.NutrientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(n => n.GrowWeek).WithMany(w => w.Products).HasForeignKey(n => n.GrowWeekId);
+            e.HasOne(n => n.Product).WithMany().HasForeignKey(n => n.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

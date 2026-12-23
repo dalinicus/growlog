@@ -1,4 +1,4 @@
-namespace grow_log.Services;
+namespace growlog.Services;
 
 // Stores photo bytes; the returned key is what gets saved on the entry.
 public interface IPhotoStore

@@ -2,7 +2,7 @@
 .readout {
     display: flex;
     flex-direction: column;
-    max-width: 24rem;
+    max-width: 16rem;
     margin-top: 0.7rem;
     gap: 0.75rem;
 }
@@ -10,7 +10,7 @@
 .tile {
     --accent: #12b886;
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: 2.5rem 1fr;
     align-items: baseline;
     gap: 0.1rem 0.7rem;
     padding: 0.4rem 0.75rem 0.5rem;

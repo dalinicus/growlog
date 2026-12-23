@@ -1,4 +1,4 @@
-# grow-log plan
+# growlog plan
 
 Blazor app for tracking hydroponic grows: weekly nutrients, notes, measurements, progress photos, and grow metadata (strains, yield, etc.).
 
@@ -26,10 +26,10 @@ erDiagram
     Strain ||--o{ GrowPlant : used_in
     Grow }o--o| Schedule : started_from
     Schedule ||--o{ ScheduleWeek : has
-    ScheduleWeek ||--o{ ScheduleWeekNutrient : has
+    ScheduleWeek ||--o{ ScheduleWeekProduct : has
     Grow ||--o{ GrowWeek : has
     GrowWeek }o--o| ScheduleWeek : copied_from
-    GrowWeek ||--o{ GrowWeekNutrient : has
+    GrowWeek ||--o{ GrowWeekProduct : has
     Grow ||--o{ Measurement : has
     Grow ||--o{ Note : has
     Grow ||--o{ Photo : has
@@ -41,17 +41,17 @@ erDiagram
 | Grow | Name, StartDate, EndDate, Status (Planned/Active/Harvested/Aborted), System (DWC, NFT, Kratky, ...), Location, ReservoirVolume |
 | Strain | Name, Breeder, Type, Notes |
 | GrowPlant | GrowId, StrainId, Count, Label |
-| Nutrient | Name, Brand, Color (#rrggbb bottle color), Hint, optional BuiltInKey |
+| Product | Name, Brand, Category (Nutrient/Supplement/PhAdjuster/Other), Color (#rrggbb bottle color), Hint, optional BuiltInKey |
 | Schedule | Name, Description. A reusable template. |
 | ScheduleWeek | ScheduleId, WeekNumber, Stage (Seedling/Veg/Flower/Ripen/Flush), LightHoursOn, then optional targets: LightIntensityPercent, HumidityTargetPercent, TempTargetC, PhTarget, EcTarget, plus Notes |
-| ScheduleWeekNutrient | ScheduleWeekId, NutrientId, MlPerLiter, MixOrder (order added to the reservoir) |
+| ScheduleWeekProduct | ScheduleWeekId, ProductId, MlPerLiter, MixOrder (order added to the reservoir) |
 | GrowWeek | GrowId, WeekNumber, same planned fields as ScheduleWeek, optional SourceScheduleWeekId |
-| GrowWeekNutrient | GrowWeekId, NutrientId, MlPerLiter, MixOrder |
-| LogEntry | Base of the grow timeline (table-per-type): GrowId, OccurredAt, Notes. Subtypes below. |
-| MeasurementEntry | Ph, Ec (mS/cm), PhAfter, EcAfter (only if adjusted) |
+| GrowWeekProduct | GrowWeekId, ProductId, MlPerLiter, MixOrder |
+| LogEntry | Base of the grow timeline (table-per-type): GrowId, OccurredAt, Notes, Doses. Subtypes below. |
+| WaterCheckEntry | Ph, Ec (mS/cm), PhAfter, EcAfter, ReservoirLiters snapshot, Doses (products added to adjust) |
 | NoteEntry | Text (in the base Notes) |
 | WaterRefreshEntry | GrowWeekId (week applied), ReservoirLiters snapshot, PreviousPh/Ec (old water, skipped on the first fill), FinalPh/Ec (after adjusting), CompletedAt (set on Save; the entry then collapses to a summary), Doses |
-| RefreshDose | NutrientId, MlPerLiter, MixOrder, AddedAt (checklist copied from the week's schedule when the water is refreshed) |
+| EntryDose | EntryId (any log entry), ProductId, MlPerLiter, MixOrder, AddedAt (checklist copied from the week's schedule on a refresh, or picked by hand) |
 | PhotoEntry (later) | LogEntry subtype: FilePath/BlobRef, Caption |
 | Harvest | GrowId, Date, WetWeight, DryWeight, Notes, Rating |
 
@@ -61,7 +61,7 @@ A schedule is a template with one row per week: light (hours on, intensity %), h
 
 - Schedules are built-in or custom. Built-ins have a `BuiltInKey`, are created idempotently at startup by `BuiltInDataSeeder` (all environments), and are read-only in the UI; "Duplicate as custom" copies one for editing. Existing built-ins are not updated by the seeder; changing one later needs a versioning step.
 - First built-in: GH Flora Series 6-Part, medium feed (13 weeks: 1 seedling, 3 veg, 7 flower, 1 ripen, 1 flush). Source is the official weekly feedchart (ml/gal, converted to ml/L); the chart gives light hours and an EC range (stored as its midpoint, with the range in notes) but no humidity, temp, pH or intensity, so those stay empty.
-- Nutrients are a catalog: doses reference a `Nutrient` by id. The built-in schedule's six GH products are seeded as read-only built-in nutrients with their bottle colors, and the UI tints each dose card with that color. Custom nutrients are added on `/nutrients` (add/delete only for now).
+- Products are a catalog: doses reference a `Product` by id, and each has a category (nutrient, supplement, pH adjuster, other). The built-in schedule's six GH products, GH pH Down and Botanicare Hydroguard are seeded as read-only built-ins with their bottle colors, and the UI tints each dose card with that color. Custom products are added on `/products` (add/delete only for now).
 - Starting a grow from a schedule copies its weeks into `GrowWeek` rows. Later schedule edits do not affect existing grows.
 - Each `GrowWeek` keeps `SourceScheduleWeekId`, so the UI can flag deviation from the schedule and reset a week to it.
 - Grow weeks are editable: a grow can deviate, and weeks can be inserted or repeated mid-grow (repeat = copy a week, keeping its source link).

@@ -1,35 +1,27 @@
 <div class="border rounded p-3 mt-2" style="max-width: 36rem">
-    <ReadingInputs @bind-Ph="ph" @bind-Ec="ec" PhTarget="Target?.PhTarget" EcTarget="Target?.EcTarget" />
+    <ReadingInputs ShowAfter="true" @bind-Ph="ph" @bind-Ec="ec" @bind-PhAfter="phAfter" @bind-EcAfter="ecAfter"
+                   PhTarget="Target?.PhTarget" EcTarget="Target?.EcTarget" />
 
-    <div class="form-check my-3">
-        <input id="adjusted-@Entry.Id" class="form-check-input" type="checkbox" @bind="adjusted" />
-        <label class="form-check-label" for="adjusted-@Entry.Id">I adjusted it</label>
-    </div>
-
-    @if (adjusted)
-    {
-        <p class="small text-muted mb-1">Final values after adjusting</p>
-        <ReadingInputs @bind-Ph="phAfter" @bind-Ec="ecAfter" PhTarget="Target?.PhTarget" EcTarget="Target?.EcTarget" />
-    }
-
-    <div class="my-3">
-        <label class="form-label" for="notes-@Entry.Id">Notes</label>
-        <input id="notes-@Entry.Id" class="form-control" @bind="notes" />
+    <div class="mt-2">
+        <DoseList Doses="doses" ReservoirLiters="Entry.ReservoirLiters" Editable="true" OnToggle="OnToggleDose" />
     </div>
 
     @if (invalid)
     {
-        <div class="small text-danger mb-1">Enter a pH or EC value.</div>
+        <div class="small text-danger mt-2">Enter a pH or EC value.</div>
     }
 </div>
 
 @code {
     // Edited in place on Save; the parent persists it.
     [Parameter, EditorRequired]
-    public required MeasurementEntry Entry { get; set; }
+    public required WaterCheckEntry Entry { get; set; }
 
     [Parameter]
     public EventCallback<LogEntry> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback<EntryDose> OnToggleDose { get; set; }
 
     // Registers this editor's save with the header Save button.
     [Parameter]
@@ -43,19 +35,19 @@
 
     private decimal? ph;
     private decimal? ec;
-    private bool adjusted;
     private decimal? phAfter;
     private decimal? ecAfter;
-    private string? notes;
+
+    // A copy of the list so cancelling discards added and removed products.
+    private List<EntryDose> doses = [];
 
     protected override void OnInitialized()
     {
         ph = Entry.Ph;
         ec = Entry.Ec;
-        adjusted = Entry.WasAdjusted;
         phAfter = Entry.PhAfter;
         ecAfter = Entry.EcAfter;
-        notes = Entry.Notes;
+        doses = [.. Entry.Doses];
 
         if (Handle is not null)
         {
@@ -74,9 +66,9 @@
 
         Entry.Ph = ph;
         Entry.Ec = ec;
-        Entry.PhAfter = adjusted ? phAfter : null;
-        Entry.EcAfter = adjusted ? ecAfter : null;
-        Entry.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        Entry.PhAfter = phAfter;
+        Entry.EcAfter = ecAfter;
+        Entry.Doses = doses;
         await OnSave.InvokeAsync(Entry);
     }
 }

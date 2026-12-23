@@ -4,11 +4,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using grow_log.Data;
+using growlog.Data;
 
 #nullable disable
 
-namespace grow_log.Migrations
+namespace growlog.Migrations
 {
     [DbContext(typeof(GrowLogDbContext))]
     partial class GrowLogDbContextModelSnapshot : ModelSnapshot
@@ -22,7 +22,39 @@ namespace grow_log.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("grow_log.Domain.EntryPhoto", b =>
+            modelBuilder.Entity("growlog.Domain.EntryDose", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset?>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EntryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MixOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MlPerLiter")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EntryId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("EntryDoses", (string)null);
+                });
+
+            modelBuilder.Entity("growlog.Domain.EntryPhoto", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -45,7 +77,7 @@ namespace grow_log.Migrations
                     b.ToTable("EntryPhoto");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.Grow", b =>
+            modelBuilder.Entity("growlog.Domain.Grow", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -82,7 +114,7 @@ namespace grow_log.Migrations
                     b.ToTable("Grows");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.GrowWeek", b =>
+            modelBuilder.Entity("growlog.Domain.GrowWeek", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -134,7 +166,7 @@ namespace grow_log.Migrations
                     b.ToTable("GrowWeeks");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.GrowWeekNutrient", b =>
+            modelBuilder.Entity("growlog.Domain.GrowWeekProduct", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -151,19 +183,19 @@ namespace grow_log.Migrations
                     b.Property<decimal>("MlPerLiter")
                         .HasColumnType("numeric");
 
-                    b.Property<int>("NutrientId")
+                    b.Property<int>("ProductId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("GrowWeekId");
 
-                    b.HasIndex("NutrientId");
+                    b.HasIndex("ProductId");
 
-                    b.ToTable("GrowWeekNutrient");
+                    b.ToTable("GrowWeekProduct");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.LogEntry", b =>
+            modelBuilder.Entity("growlog.Domain.LogEntry", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -190,7 +222,7 @@ namespace grow_log.Migrations
                     b.UseTptMappingStrategy();
                 });
 
-            modelBuilder.Entity("grow_log.Domain.Nutrient", b =>
+            modelBuilder.Entity("growlog.Domain.Product", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -205,6 +237,11 @@ namespace grow_log.Migrations
                     b.Property<string>("BuiltInKey")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Color")
                         .IsRequired()
@@ -225,42 +262,10 @@ namespace grow_log.Migrations
                     b.HasIndex("BuiltInKey")
                         .IsUnique();
 
-                    b.ToTable("Nutrients");
+                    b.ToTable("Products");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.RefreshDose", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTimeOffset?>("AddedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("MixOrder")
-                        .HasColumnType("integer");
-
-                    b.Property<decimal>("MlPerLiter")
-                        .HasColumnType("numeric");
-
-                    b.Property<int>("NutrientId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("WaterRefreshEntryId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NutrientId");
-
-                    b.HasIndex("WaterRefreshEntryId");
-
-                    b.ToTable("RefreshDose");
-                });
-
-            modelBuilder.Entity("grow_log.Domain.Schedule", b =>
+            modelBuilder.Entity("growlog.Domain.Schedule", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -288,7 +293,7 @@ namespace grow_log.Migrations
                     b.ToTable("Schedules");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.ScheduleWeek", b =>
+            modelBuilder.Entity("growlog.Domain.ScheduleWeek", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -335,7 +340,7 @@ namespace grow_log.Migrations
                     b.ToTable("ScheduleWeeks");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.ScheduleWeekNutrient", b =>
+            modelBuilder.Entity("growlog.Domain.ScheduleWeekProduct", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -349,7 +354,7 @@ namespace grow_log.Migrations
                     b.Property<decimal>("MlPerLiter")
                         .HasColumnType("numeric");
 
-                    b.Property<int>("NutrientId")
+                    b.Property<int>("ProductId")
                         .HasColumnType("integer");
 
                     b.Property<int>("ScheduleWeekId")
@@ -357,14 +362,14 @@ namespace grow_log.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("NutrientId");
+                    b.HasIndex("ProductId");
 
                     b.HasIndex("ScheduleWeekId");
 
-                    b.ToTable("ScheduleWeekNutrient");
+                    b.ToTable("ScheduleWeekProduct");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.UserPreferences", b =>
+            modelBuilder.Entity("growlog.Domain.UserPreferences", b =>
                 {
                     b.Property<int>("Id")
                         .HasColumnType("integer");
@@ -389,9 +394,23 @@ namespace grow_log.Migrations
                     b.ToTable("UserPreferences");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.MeasurementEntry", b =>
+            modelBuilder.Entity("growlog.Domain.NoteEntry", b =>
                 {
-                    b.HasBaseType("grow_log.Domain.LogEntry");
+                    b.HasBaseType("growlog.Domain.LogEntry");
+
+                    b.ToTable("NoteEntries", (string)null);
+                });
+
+            modelBuilder.Entity("growlog.Domain.PhotoEntry", b =>
+                {
+                    b.HasBaseType("growlog.Domain.LogEntry");
+
+                    b.ToTable("PhotoEntries", (string)null);
+                });
+
+            modelBuilder.Entity("growlog.Domain.WaterCheckEntry", b =>
+                {
+                    b.HasBaseType("growlog.Domain.LogEntry");
 
                     b.Property<decimal?>("Ec")
                         .HasColumnType("numeric");
@@ -405,26 +424,15 @@ namespace grow_log.Migrations
                     b.Property<decimal?>("PhAfter")
                         .HasColumnType("numeric");
 
-                    b.ToTable("MeasurementEntries", (string)null);
+                    b.Property<decimal?>("ReservoirLiters")
+                        .HasColumnType("numeric");
+
+                    b.ToTable("WaterCheckEntries", (string)null);
                 });
 
-            modelBuilder.Entity("grow_log.Domain.NoteEntry", b =>
+            modelBuilder.Entity("growlog.Domain.WaterRefreshEntry", b =>
                 {
-                    b.HasBaseType("grow_log.Domain.LogEntry");
-
-                    b.ToTable("NoteEntries", (string)null);
-                });
-
-            modelBuilder.Entity("grow_log.Domain.PhotoEntry", b =>
-                {
-                    b.HasBaseType("grow_log.Domain.LogEntry");
-
-                    b.ToTable("PhotoEntries", (string)null);
-                });
-
-            modelBuilder.Entity("grow_log.Domain.WaterRefreshEntry", b =>
-                {
-                    b.HasBaseType("grow_log.Domain.LogEntry");
+                    b.HasBaseType("growlog.Domain.LogEntry");
 
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
@@ -452,9 +460,28 @@ namespace grow_log.Migrations
                     b.ToTable("WaterRefreshEntries", (string)null);
                 });
 
-            modelBuilder.Entity("grow_log.Domain.EntryPhoto", b =>
+            modelBuilder.Entity("growlog.Domain.EntryDose", b =>
                 {
-                    b.HasOne("grow_log.Domain.PhotoEntry", "PhotoEntry")
+                    b.HasOne("growlog.Domain.LogEntry", "Entry")
+                        .WithMany("Doses")
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("growlog.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Entry");
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("growlog.Domain.EntryPhoto", b =>
+                {
+                    b.HasOne("growlog.Domain.PhotoEntry", "PhotoEntry")
                         .WithMany("Photos")
                         .HasForeignKey("PhotoEntryId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -463,9 +490,9 @@ namespace grow_log.Migrations
                     b.Navigation("PhotoEntry");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.Grow", b =>
+            modelBuilder.Entity("growlog.Domain.Grow", b =>
                 {
-                    b.HasOne("grow_log.Domain.Schedule", "Schedule")
+                    b.HasOne("growlog.Domain.Schedule", "Schedule")
                         .WithMany()
                         .HasForeignKey("ScheduleId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -473,15 +500,15 @@ namespace grow_log.Migrations
                     b.Navigation("Schedule");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.GrowWeek", b =>
+            modelBuilder.Entity("growlog.Domain.GrowWeek", b =>
                 {
-                    b.HasOne("grow_log.Domain.Grow", "Grow")
+                    b.HasOne("growlog.Domain.Grow", "Grow")
                         .WithMany("Weeks")
                         .HasForeignKey("GrowId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("grow_log.Domain.ScheduleWeek", "SourceScheduleWeek")
+                    b.HasOne("growlog.Domain.ScheduleWeek", "SourceScheduleWeek")
                         .WithMany()
                         .HasForeignKey("SourceScheduleWeekId")
                         .OnDelete(DeleteBehavior.SetNull);
@@ -491,28 +518,28 @@ namespace grow_log.Migrations
                     b.Navigation("SourceScheduleWeek");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.GrowWeekNutrient", b =>
+            modelBuilder.Entity("growlog.Domain.GrowWeekProduct", b =>
                 {
-                    b.HasOne("grow_log.Domain.GrowWeek", "GrowWeek")
-                        .WithMany("Nutrients")
+                    b.HasOne("growlog.Domain.GrowWeek", "GrowWeek")
+                        .WithMany("Products")
                         .HasForeignKey("GrowWeekId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("grow_log.Domain.Nutrient", "Nutrient")
+                    b.HasOne("growlog.Domain.Product", "Product")
                         .WithMany()
-                        .HasForeignKey("NutrientId")
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("GrowWeek");
 
-                    b.Navigation("Nutrient");
+                    b.Navigation("Product");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.LogEntry", b =>
+            modelBuilder.Entity("growlog.Domain.LogEntry", b =>
                 {
-                    b.HasOne("grow_log.Domain.Grow", "Grow")
+                    b.HasOne("growlog.Domain.Grow", "Grow")
                         .WithMany("Log")
                         .HasForeignKey("GrowId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -521,28 +548,9 @@ namespace grow_log.Migrations
                     b.Navigation("Grow");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.RefreshDose", b =>
+            modelBuilder.Entity("growlog.Domain.ScheduleWeek", b =>
                 {
-                    b.HasOne("grow_log.Domain.Nutrient", "Nutrient")
-                        .WithMany()
-                        .HasForeignKey("NutrientId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("grow_log.Domain.WaterRefreshEntry", "Entry")
-                        .WithMany("Doses")
-                        .HasForeignKey("WaterRefreshEntryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Entry");
-
-                    b.Navigation("Nutrient");
-                });
-
-            modelBuilder.Entity("grow_log.Domain.ScheduleWeek", b =>
-                {
-                    b.HasOne("grow_log.Domain.Schedule", "Schedule")
+                    b.HasOne("growlog.Domain.Schedule", "Schedule")
                         .WithMany("Weeks")
                         .HasForeignKey("ScheduleId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -551,98 +559,98 @@ namespace grow_log.Migrations
                     b.Navigation("Schedule");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.ScheduleWeekNutrient", b =>
+            modelBuilder.Entity("growlog.Domain.ScheduleWeekProduct", b =>
                 {
-                    b.HasOne("grow_log.Domain.Nutrient", "Nutrient")
+                    b.HasOne("growlog.Domain.Product", "Product")
                         .WithMany()
-                        .HasForeignKey("NutrientId")
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("grow_log.Domain.ScheduleWeek", "ScheduleWeek")
-                        .WithMany("Nutrients")
+                    b.HasOne("growlog.Domain.ScheduleWeek", "ScheduleWeek")
+                        .WithMany("Products")
                         .HasForeignKey("ScheduleWeekId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("Nutrient");
+                    b.Navigation("Product");
 
                     b.Navigation("ScheduleWeek");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.MeasurementEntry", b =>
+            modelBuilder.Entity("growlog.Domain.NoteEntry", b =>
                 {
-                    b.HasOne("grow_log.Domain.LogEntry", null)
+                    b.HasOne("growlog.Domain.LogEntry", null)
                         .WithOne()
-                        .HasForeignKey("grow_log.Domain.MeasurementEntry", "Id")
+                        .HasForeignKey("growlog.Domain.NoteEntry", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("grow_log.Domain.NoteEntry", b =>
+            modelBuilder.Entity("growlog.Domain.PhotoEntry", b =>
                 {
-                    b.HasOne("grow_log.Domain.LogEntry", null)
+                    b.HasOne("growlog.Domain.LogEntry", null)
                         .WithOne()
-                        .HasForeignKey("grow_log.Domain.NoteEntry", "Id")
+                        .HasForeignKey("growlog.Domain.PhotoEntry", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("grow_log.Domain.PhotoEntry", b =>
+            modelBuilder.Entity("growlog.Domain.WaterCheckEntry", b =>
                 {
-                    b.HasOne("grow_log.Domain.LogEntry", null)
+                    b.HasOne("growlog.Domain.LogEntry", null)
                         .WithOne()
-                        .HasForeignKey("grow_log.Domain.PhotoEntry", "Id")
+                        .HasForeignKey("growlog.Domain.WaterCheckEntry", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("grow_log.Domain.WaterRefreshEntry", b =>
+            modelBuilder.Entity("growlog.Domain.WaterRefreshEntry", b =>
                 {
-                    b.HasOne("grow_log.Domain.GrowWeek", "GrowWeek")
+                    b.HasOne("growlog.Domain.GrowWeek", "GrowWeek")
                         .WithMany()
                         .HasForeignKey("GrowWeekId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("grow_log.Domain.LogEntry", null)
+                    b.HasOne("growlog.Domain.LogEntry", null)
                         .WithOne()
-                        .HasForeignKey("grow_log.Domain.WaterRefreshEntry", "Id")
+                        .HasForeignKey("growlog.Domain.WaterRefreshEntry", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("GrowWeek");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.Grow", b =>
+            modelBuilder.Entity("growlog.Domain.Grow", b =>
                 {
                     b.Navigation("Log");
 
                     b.Navigation("Weeks");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.GrowWeek", b =>
+            modelBuilder.Entity("growlog.Domain.GrowWeek", b =>
                 {
-                    b.Navigation("Nutrients");
+                    b.Navigation("Products");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.Schedule", b =>
+            modelBuilder.Entity("growlog.Domain.LogEntry", b =>
+                {
+                    b.Navigation("Doses");
+                });
+
+            modelBuilder.Entity("growlog.Domain.Schedule", b =>
                 {
                     b.Navigation("Weeks");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.ScheduleWeek", b =>
+            modelBuilder.Entity("growlog.Domain.ScheduleWeek", b =>
                 {
-                    b.Navigation("Nutrients");
+                    b.Navigation("Products");
                 });
 
-            modelBuilder.Entity("grow_log.Domain.PhotoEntry", b =>
+            modelBuilder.Entity("growlog.Domain.PhotoEntry", b =>
                 {
                     b.Navigation("Photos");
-                });
-
-            modelBuilder.Entity("grow_log.Domain.WaterRefreshEntry", b =>
-                {
-                    b.Navigation("Doses");
                 });
 #pragma warning restore 612, 618
         }

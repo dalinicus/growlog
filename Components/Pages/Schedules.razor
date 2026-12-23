@@ -5,7 +5,7 @@
 
 <PageTitle>Schedules</PageTitle>
 
-<PageHeader Title="Schedules" Subtitle="Reusable week-by-week plans for light, nutrients and targets.">
+<PageHeader Title="Schedules" Subtitle="Reusable week-by-week plans for light, products and targets.">
     <form class="d-flex gap-2" @onsubmit="CreateAsync">
         <input class="form-control" placeholder="New schedule name" aria-label="New schedule name" @bind="newName" @bind:event="oninput" />
         <button type="submit" class="btn btn-primary text-nowrap" disabled="@string.IsNullOrWhiteSpace(newName)">Create</button>

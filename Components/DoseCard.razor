@@ -1,12 +1,12 @@
 @inject UnitsService Units
 
-<li class="dose @(Added ? "dose-added" : "")" style="--nc: @(Dose.Nutrient?.Color ?? "#6c757d")">
+<li class="dose @(Added ? "dose-added" : "")" style="--nc: @(Dose.Product?.Color ?? "#6c757d")">
     <span class="dose-num">@Number</span>
     <div class="dose-body">
-        <div class="dose-name">@Dose.Nutrient?.Name</div>
-        @if (!string.IsNullOrWhiteSpace(Dose.Nutrient?.Hint))
+        <div class="dose-name">@Dose.Product?.Name</div>
+        @if (!string.IsNullOrWhiteSpace(Dose.Product?.Hint))
         {
-            <div class="dose-hint">@Dose.Nutrient!.Hint</div>
+            <div class="dose-hint">@Dose.Product!.Hint</div>
         }
     </div>
     <div class="dose-amount-wrap">
@@ -22,8 +22,12 @@
     </div>
     @if (Checkable)
     {
-        <input class="form-check-input dose-check" type="checkbox" aria-label="Mark @Dose.Nutrient?.Name as added"
+        <input class="form-check-input dose-check" type="checkbox" aria-label="Mark @Dose.Product?.Name as added"
                checked="@Added" @onchange="() => OnToggle.InvokeAsync()" />
+    }
+    @if (Removable)
+    {
+        <button type="button" class="btn-close dose-remove" aria-label="Remove @Dose.Product?.Name" @onclick="() => OnRemove.InvokeAsync()"></button>
     }
 </li>
 
@@ -46,4 +50,10 @@
 
     [Parameter]
     public EventCallback OnToggle { get; set; }
+
+    [Parameter]
+    public bool Removable { get; set; }
+
+    [Parameter]
+    public EventCallback OnRemove { get; set; }
 }

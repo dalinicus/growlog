@@ -44,7 +44,7 @@ else
             <div class="col-md-6">
                 <label class="form-label" for="reservoir">Reservoir size (@Units.VolumeUnit)</label>
                 <UnitInput id="reservoir" Kind="UnitKind.Volume" @bind-Value="form.ReservoirLiters" />
-                <div class="form-text">Optional. Used to calculate the total amount of each nutrient.</div>
+                <div class="form-text">Optional. Used to calculate the total amount of each product.</div>
             </div>
         </div>
 
@@ -97,7 +97,7 @@ else
         if (form.ScheduleId is { } scheduleId)
         {
             var weeks = await db.ScheduleWeeks
-                .Include(w => w.Nutrients)
+                .Include(w => w.Products)
                 .Where(w => w.ScheduleId == scheduleId)
                 .OrderBy(w => w.WeekNumber)
                 .ToListAsync();

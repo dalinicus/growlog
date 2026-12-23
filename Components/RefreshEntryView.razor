@@ -4,58 +4,42 @@
 @if (Expanded)
 {
     <div class="mt-2" style="max-width: 40rem">
-        @if (ShowPrevious)
+        @if (Entry.Id == 0)
         {
-            <h6>1. Previous water</h6>
-            <ReadingInputs @bind-Ph="previousPh" @bind-Ec="previousEc" ShowTarget="false" />
+            <label class="form-label" for="refresh-week">Schedule week</label>
+            <select id="refresh-week" class="form-select w-auto mb-3" @bind="SelectedWeekId">
+                <option value="0">Custom</option>
+                @foreach (var w in Weeks)
+                {
+                    <option value="@w.Id">Week @w.WeekNumber (@w.Stage)</option>
+                }
+            </select>
         }
 
-        <h6 class="mt-3">@(ShowPrevious ? "2" : "1"). Nutrients</h6>
-        @if (Entry.Doses.Count == 0)
+        <h6>Products</h6>
+        <DoseList Doses="doses" ReservoirLiters="Entry.ReservoirLiters" Editable="true" ShowEmpty="@(Entry.Id != 0)" OnToggle="OnToggleDose" />
+
+        <h6 class="mt-3">Readings</h6>
+        @if (ShowPrevious)
         {
-            <p class="text-muted">No nutrients.</p>
+            <div class="small text-muted mb-1">Previous water, then final values after adjusting</div>
+            <ReadingInputs ShowAfter="true" @bind-Ph="previousPh" @bind-Ec="previousEc" @bind-PhAfter="finalPh" @bind-EcAfter="finalEc"
+                           PhTarget="AppliedWeek?.PhTarget" EcTarget="AppliedWeek?.EcTarget" />
         }
         else
         {
-            var ordered = Entry.Doses.OrderBy(d => d.MixOrder).ToList();
-            <ol class="list-unstyled mb-0">
-                @for (var i = 0; i < ordered.Count; i++)
-                {
-                    var dose = ordered[i];
-                    <DoseCard Dose="dose" Number="i + 1" ReservoirLiters="Entry.ReservoirLiters"
-                              Checkable="true" Added="dose.AddedAt is not null" OnToggle="() => OnToggleDose.InvokeAsync(dose)" />
-                }
-            </ol>
+            <div class="small text-muted mb-1">Final values after adjusting</div>
+            <ReadingInputs @bind-Ph="finalPh" @bind-Ec="finalEc" PhTarget="AppliedWeek?.PhTarget" EcTarget="AppliedWeek?.EcTarget" />
         }
-
-        <h6 class="mt-3">@(ShowPrevious ? "3" : "2"). Final values after adjusting</h6>
-        <ReadingInputs @bind-Ph="finalPh" @bind-Ec="finalEc" PhTarget="Target?.PhTarget" EcTarget="Target?.EcTarget" />
     </div>
 }
 else
 {
     <div class="small mt-1">
+        <DosePills Doses="Entry.Doses" ReservoirLiters="Entry.ReservoirLiters" ShowEmpty="true" />
+
         <ReadingStats Ph="@(Entry.PreviousPh ?? Entry.FinalPh)" PhAfter="@(Entry.PreviousPh is null ? null : Entry.FinalPh)"
                       Ec="@(Entry.PreviousEc ?? Entry.FinalEc)" EcAfter="@(Entry.PreviousEc is null ? null : Entry.FinalEc)" EcTarget="Target?.EcTarget" />
-
-        @if (Entry.Doses.Count > 0)
-        {
-            <ul class="list-unstyled my-2">
-                @foreach (var dose in Entry.Doses.OrderBy(d => d.MixOrder))
-                {
-                    var added = dose.AddedAt is not null;
-                    var color = dose.Nutrient?.Color ?? "#6c757d";
-                    <li class="d-flex align-items-center gap-2 py-1">
-                        <span class="flex-grow-1">
-                            <span class="d-inline-block rounded-pill px-3 fw-bold text-white text-center text-nowrap text-truncate"
-                                  style="width: 11.5rem; background: @color; border: 1.5px solid color-mix(in srgb, @color 60%, #000); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); line-height: 1.5; vertical-align: middle">@dose.Nutrient?.Name</span>
-                        </span>
-                        <span class="text-muted">@Amount(dose)</span>
-                        <span class="badge @(added ? "text-bg-success" : "text-bg-secondary")">@(added ? "Added" : "Not added")</span>
-                    </li>
-                }
-            </ul>
-        }
     </div>
 }
 
@@ -73,7 +57,7 @@ else
     public bool Editing { get; set; }
 
     [Parameter]
-    public EventCallback<RefreshDose> OnToggleDose { get; set; }
+    public EventCallback<EntryDose> OnToggleDose { get; set; }
 
     [Parameter]
     public EventCallback<LogEntry> OnSave { get; set; }
@@ -85,6 +69,41 @@ else
     // The week applied, for its pH and EC targets.
     [Parameter]
     public PlannedWeek? Target { get; set; }
+
+    // Weeks a new refresh can apply; must have their products loaded.
+    [Parameter]
+    public IReadOnlyList<GrowWeek> Weeks { get; set; } = [];
+
+    private PlannedWeek? AppliedWeek => Weeks.FirstOrDefault(w => w.Id == Entry.GrowWeekId) ?? Target;
+
+    // A copy so cancelling an edit discards added products.
+    private List<EntryDose> doses = [];
+
+    private int SelectedWeekId
+    {
+        get => Entry.GrowWeekId ?? 0;
+        set
+        {
+            if (value == 0)
+            {
+                Entry.GrowWeekId = null;
+                doses = [];
+                return;
+            }
+
+            if (Weeks.FirstOrDefault(w => w.Id == value) is not { } week)
+            {
+                return;
+            }
+
+            Entry.GrowWeekId = week.Id;
+            doses = week.Products
+                .OrderBy(n => n.MixOrder)
+                .Select(n => new EntryDose { ProductId = n.ProductId, Product = n.Product, MlPerLiter = n.MlPerLiter, MixOrder = n.MixOrder })
+                .ToList();
+        }
+    }
+
     private bool wasEditing;
     private decimal? previousPh;
     private decimal? previousEc;
@@ -120,6 +139,7 @@ else
         previousEc = Entry.PreviousEc;
         finalPh = Entry.FinalPh;
         finalEc = Entry.FinalEc;
+        doses = [.. Entry.Doses];
     }
 
     private async Task SaveAsync()
@@ -128,13 +148,10 @@ else
         Entry.PreviousEc = previousEc;
         Entry.FinalPh = finalPh;
         Entry.FinalEc = finalEc;
+        Entry.Doses = doses;
         Entry.CompletedAt ??= DateTimeOffset.UtcNow;
         await OnSave.InvokeAsync(Entry);
     }
-
-    private string Amount(RefreshDose dose) => Entry.ReservoirLiters is { } liters
-        ? (dose.MlPerLiter * liters).ToString("0.0") + " ml"
-        : Units.Format(UnitKind.Dose, dose.MlPerLiter);
 
     private static string Ph(decimal? value) => value?.ToString("0.0#", CultureInfo.InvariantCulture) ?? "-";
 
